@@ -32,6 +32,12 @@ const USERS: SeedUser[] = [
     role: Role.EMPLOYEE,
     password: process.env.SEED_PASSWORD_AKSHAY ?? 'Akshay@Moon2026',
   },
+  {
+    email: 'jainil@moontechnolabs.com',
+    name: 'Jainil',
+    role: Role.EMPLOYEE,
+    password: process.env.SEED_PASSWORD_JAINIL ?? 'Jainil@Moon2026',
+  },
 ];
 
 interface SeedProject {
@@ -82,7 +88,7 @@ const LAYOUT: SeedWorkspace[] = [
     name: 'Claude Space',
     slug: 'claude-space',
     icon: 'layers',
-    description: 'Admin-only Claude projects',
+    description: 'Shared Claude projects',
     projects: [
       {
         key: 'jainils-claude-space',
@@ -91,7 +97,7 @@ const LAYOUT: SeedWorkspace[] = [
         description: "Jainil's Claude project",
         claudeProjectUrl:
           'https://claude.ai/code/project/chan_01Ah7u3jf9KE53WGJXKZC49w',
-        ownerEmail: 'shubham@moontechnolabs.com',
+        ownerEmail: 'jainil@moontechnolabs.com',
       },
       {
         key: 'sj',
