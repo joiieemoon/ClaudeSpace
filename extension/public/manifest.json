@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Claude Workspace Manager",
+  "version": "0.1.0",
+  "description": "Organize Claude conversations into workspaces and projects with role-based access control.",
+  "permissions": [
+    "storage",
+    "sidePanel",
+    "activeTab",
+    "alarms",
+    "idle"
+  ],
+  "host_permissions": [
+    "https://claude.ai/*",
+    "http://localhost:4000/*",
+    "http://127.0.0.1:4000/*",
+    "https://*.ngrok-free.dev/*",
+    "https://*.ngrok-free.app/*"
+  ],
+  "action": {
+    "default_title": "Claude Workspace Manager",
+    "default_popup": "popup.html"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://claude.ai/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

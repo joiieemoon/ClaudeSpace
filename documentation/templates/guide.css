@@ -1,0 +1,258 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: #ffffff;
+  color: #334155;
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+  font-size: 10pt;
+  line-height: 1.52;
+}
+
+.doc-title {
+  font-size: 21pt;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 4px 0;
+  letter-spacing: -0.02em;
+}
+
+.doc-subtitle {
+  font-size: 11pt;
+  color: #64748b;
+  margin: 0 0 18px 0;
+}
+
+.meta-strip {
+  display: flex;
+  gap: 18px;
+  font-size: 8.5pt;
+  color: #64748b;
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 7px 0;
+  margin-bottom: 18px;
+}
+
+h2 {
+  font-size: 13.5pt;
+  font-weight: 700;
+  color: #1e3a5f;
+  margin: 0 0 8px 0;
+  padding-bottom: 4px;
+  border-bottom: 2px solid #1e3a5f;
+  display: inline-block;
+}
+
+h3 {
+  font-size: 10.5pt;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 14px 0 6px 0;
+}
+
+.lead {
+  color: #475569;
+  margin: 0 0 14px 0;
+}
+
+.page-break {
+  page-break-before: always;
+}
+
+.avoid-break {
+  page-break-inside: avoid;
+}
+
+.toc-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 14px 0 18px 0;
+}
+
+.toc-title {
+  font-size: 10pt;
+  font-weight: 700;
+  color: #1e3a5f;
+  margin: 0 0 8px 0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.toc-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 20px;
+  font-size: 9.2pt;
+  color: #334155;
+}
+
+.shot-block {
+  margin: 10px 0 14px 0;
+  text-align: center;
+  page-break-inside: avoid;
+}
+
+.shot-frame {
+  display: inline-block;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 6px;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  max-width: 100%;
+}
+
+.shot-frame img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.shot-narrow img {
+  max-height: 360px;
+  width: auto;
+}
+
+.shot-tall img {
+  max-height: 460px;
+  width: auto;
+}
+
+.shot-wide img {
+  max-height: 265px;
+  width: auto;
+}
+
+.shot-pair {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 16px;
+  margin: 10px 0 12px 0;
+  page-break-inside: avoid;
+}
+
+.shot-pair .shot-frame img {
+  max-height: 310px;
+  width: auto;
+}
+
+.shot-caption {
+  font-size: 9.5pt;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 8px 0 8px 0;
+  text-align: left;
+}
+
+.callout-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px 0;
+  page-break-inside: avoid;
+}
+
+.callout-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 9.5pt;
+}
+
+.callout-num {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #e67e22;
+  color: #ffffff;
+  font-size: 8.5pt;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+ol.steps {
+  margin: 8px 0 12px 0;
+  padding-left: 20px;
+}
+
+ol.steps li {
+  margin-bottom: 5px;
+}
+
+ul.notes {
+  margin: 6px 0 12px 0;
+  padding-left: 18px;
+}
+
+ul.notes li {
+  margin-bottom: 4px;
+  color: #475569;
+}
+
+table.info-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0 14px 0;
+  font-size: 8.8pt;
+  page-break-inside: avoid;
+}
+
+table.info-table th {
+  background: #f1f5f9;
+  color: #1e3a5f;
+  text-align: left;
+  padding: 7px 8px;
+  border: 1px solid #cbd5e1;
+  font-weight: 700;
+}
+
+table.info-table td {
+  padding: 6px 8px;
+  border: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+
+code {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 8.6pt;
+  background: #f1f5f9;
+  color: #0f172a;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+pre {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 9px 12px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 8.5pt;
+  overflow-x: auto;
+  margin: 6px 0 12px 0;
+  color: #0f172a;
+}
+
+.note-box {
+  background: #fffbeb;
+  border-left: 3px solid #e67e22;
+  padding: 8px 12px;
+  border-radius: 0 6px 6px 0;
+  font-size: 9.2pt;
+  color: #78350f;
+  margin: 10px 0 12px 0;
+  page-break-inside: avoid;
+}

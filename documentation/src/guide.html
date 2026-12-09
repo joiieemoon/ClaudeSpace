@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Claude Workspace Manager — User &amp; Administrator Guide</title>
+    <link rel="stylesheet" href="../templates/guide.css" />
+  </head>
+  <body>
+    <!-- PAGE 1: COVER / INTRODUCTION & GETTING STARTED -->
+    <section>
+      <h1 class="doc-title">How to use Claude Workspace Manager</h1>
+      <p class="doc-subtitle">
+        A complete user and administrator guide for the Chrome Extension (Manifest V3) and Node.js Backend.
+      </p>
+
+      <div class="meta-strip">
+        <span><strong>Application Version:</strong> 0.1.0 (Milestones 1–3)</span>
+        <span><strong>Documentation Version:</strong> 1.0.0</span>
+        <span><strong>Platform:</strong> Google Chrome / Microsoft Edge (MV3)</span>
+      </div>
+
+      <h2>Getting started</h2>
+      <p class="lead">
+        Claude Workspace Manager organizes <code>claude.ai</code> projects and conversations by team workspace with
+        individual employee accounts and backend-enforced role-based access control (RBAC). It never stores Claude
+        account credentials, cookies, or session tokens, and never scrapes private conversation contents.
+      </p>
+
+      <ol class="steps">
+        <li>
+          <strong>Start the backend &amp; database:</strong> Run PostgreSQL via Docker Compose on port
+          <code>5433</code>, push the Prisma schema, seed accounts, and start the Express API on port
+          <code>4000</code>.
+        </li>
+        <li>
+          <strong>Load the Chrome extension:</strong> Open <code>chrome://extensions</code>, enable Developer mode,
+          and load <code>extension/dist</code> as an unpacked extension.
+        </li>
+        <li>
+          <strong>Sign in with your team account:</strong> Open the Extension Popup, Side Panel, or Floating Overlay on
+          <code>claude.ai</code> and sign in using your work email and password.
+        </li>
+        <li>
+          <strong>Work inside your assigned workspace:</strong> Employees automatically see only their assigned
+          projects with Focus Mode active, while Admins can create workspaces, create projects, and assign employees.
+        </li>
+      </ol>
+
+      <div class="toc-box">
+        <div class="toc-title">Contents</div>
+        <div class="toc-grid">
+          <div>1. Getting Started &amp; Overview</div>
+          <div>6. Admin Controls &amp; Assignments</div>
+          <div>2. Installation &amp; Local Setup</div>
+          <div>7. Floating Overlay on claude.ai</div>
+          <div>3. Login &amp; Authentication</div>
+          <div>8. Focus Mode &amp; Route Guard</div>
+          <div>4. Extension Popup</div>
+          <div>9. Backend API &amp; Audit Logging</div>
+          <div>5. Side Panel Workspace Browser</div>
+          <div>10. Troubleshooting, FAQ &amp; Limits</div>
+        </div>
+      </div>
+
+      <div class="note-box">
+        <strong>Security Principle:</strong> Client-side UI filtering and Focus Mode are convenience features only.
+        All workspace, project, and user access checks are enforced on the Node.js backend via JWT authentication and
+        PostgreSQL <code>ProjectAssignment</code> records.
+      </div>
+    </section>
+
+    <!-- PAGE 2: INSTALLATION & SETUP -->
+    <section class="page-break">
+      <h2>Installation and setup</h2>
+      <p class="lead">
+        Follow these steps to run the PostgreSQL database, Node.js Express backend, and Chrome Manifest V3 extension
+        locally.
+      </p>
+
+      <h3>1. Start PostgreSQL and Backend API</h3>
+      <pre>docker compose up -d
+copy backend\.env.example backend\.env
+npm install
+npm --workspace=backend run prisma:generate
+npm --workspace=backend exec -- prisma db push
+npm --workspace=backend run prisma:seed
+npm run build
+npm run dev:backend</pre>
+      <ul class="notes">
+        <li>PostgreSQL runs in Docker on host port <code>5433</code> (mapped to container port <code>5432</code>).</li>
+        <li>The Express backend listens on <code>http://localhost:4000</code> and exposes <code>GET /health</code>.</li>
+      </ul>
+
+      <h3>2. Load the Chrome Extension</h3>
+      <ol class="steps">
+        <li>Open <code>chrome://extensions</code> in Google Chrome.</li>
+        <li>Enable <strong>Developer mode</strong> in the top-right corner.</li>
+        <li>Click <strong>Load unpacked</strong> and select the <code>extension/dist</code> folder.</li>
+        <li>Pin <strong>Claude Workspace Manager</strong> to your Chrome toolbar for quick access.</li>
+      </ol>
+
+      <h3>3. Seeded Accounts &amp; Default Permissions</h3>
+      <table class="info-table">
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>Password</th>
+            <th>Role</th>
+            <th>Assigned Workspace &amp; Project</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>admin@company.com</code></td>
+            <td><code>Admin1234!</code></td>
+            <td><code>ADMIN</code></td>
+            <td>All workspaces &amp; projects + Admin Controls</td>
+          </tr>
+          <tr>
+            <td><code>devops@company.com</code></td>
+            <td><code>Devops1234!</code></td>
+            <td><code>EMPLOYEE</code></td>
+            <td>DevOps &amp; Cloud → <strong>devorbit</strong></td>
+          </tr>
+          <tr>
+            <td><code>rnd@company.com</code></td>
+            <td><code>Rnd1234!</code></td>
+            <td><code>EMPLOYEE</code></td>
+            <td>Research &amp; Development → <strong>R&amp;D project</strong></td>
+          </tr>
+          <tr>
+            <td><code>qa@company.com</code></td>
+            <td><code>QaTest1234!</code></td>
+            <td><code>EMPLOYEE</code></td>
+            <td>Engineering → <strong>QA &amp; Automation</strong></td>
+          </tr>
+          <tr>
+            <td><code>employee@company.com</code></td>
+            <td><code>Employee1234!</code></td>
+            <td><code>EMPLOYEE</code></td>
+            <td>DevOps &amp; Cloud → <strong>devorbit</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- PAGE 3: LOGIN & AUTHENTICATION -->
+    <section class="page-break">
+      <h2>Login and authentication</h2>
+      <p class="lead">
+        A dedicated login screen protects all extension surfaces (Popup, Side Panel, and Floating Overlay). Credentials
+        are sent through the MV3 Background Service Worker—never from <code>claude.ai</code> page context.
+      </p>
+
+      <div class="shot-pair">
+        <div class="shot-frame">
+          <img src="../assets/annotated/01-popup-login.png" alt="Extension Login Form" />
+        </div>
+        <div class="shot-frame">
+          <img src="../assets/annotated/02-popup-login-error.png" alt="Login Error State" />
+        </div>
+      </div>
+
+      <div class="shot-caption">Sign in form (left) and invalid-credentials error banner (right)</div>
+
+      <ul class="callout-list">
+        <li>
+          <span class="callout-num">1</span>
+          <span><strong>Theme toggle:</strong> Switch between warm light and dark themes; saved in <code>chrome.storage.local</code>.</span>
+        </li>
+        <li>
+          <span class="callout-num">2</span>
+          <span><strong>Work Email &amp; Password:</strong> Validated with Zod (valid email format and minimum 8-character password).</span>
+        </li>
+        <li>
+          <span class="callout-num">3</span>
+          <span><strong>Configure server URL:</strong> Collapsible input defaulting to <code>http://localhost:4000</code> for custom deployments.</span>
+        </li>
+        <li>
+          <span class="callout-num">4</span>
+          <span><strong>Sign in:</strong> Authenticates against <code>POST /api/auth/login</code> and stores JWT tokens in <code>chrome.storage.local</code>.</span>
+        </li>
+      </ul>
+
+      <ol class="steps">
+        <li>Enter your team <strong>Work Email</strong> and <strong>Password</strong>.</li>
+        <li>Optionally expand <strong>Configure server URL</strong> if your backend runs on a non-default host or port.</li>
+        <li>Click <strong>Sign in</strong>. Invalid credentials or unreachable servers display an inline red alert banner.</li>
+      </ol>
+      <ul class="notes">
+        <li>Access tokens expire after 15 minutes and are automatically refreshed via <code>POST /api/auth/refresh</code>.</li>
+        <li>Signing out clears both the JWT session and all cached workspace/project state across every open tab.</li>
+      </ul>
+    </section>
+
+    <!-- PAGE 4: EXTENSION POPUP -->
+    <section class="page-break">
+      <h2>Extension Popup</h2>
+      <p class="lead">
+        Click the toolbar icon to view your active session, switch workspaces, open the Side Panel, or toggle the
+        in-page Floating Overlay on <code>claude.ai</code>.
+      </p>
+
+      <div class="shot-pair">
+        <div class="shot-frame">
+          <img src="../assets/annotated/03-popup-admin.png" alt="Extension Popup Admin View" />
+        </div>
+        <div class="shot-frame">
+          <img src="../assets/annotated/04-popup-dark.png" alt="Extension Popup Dark Mode" />
+        </div>
+      </div>
+
+      <div class="shot-caption">Authenticated Popup in light mode (left) and dark mode (right)</div>
+
+      <ul class="callout-list">
+        <li>
+          <span class="callout-num">1</span>
+          <span><strong>Session Status Card:</strong> Displays the signed-in user name, email, role badge (<code>ADMIN</code> or <code>EMPLOYEE</code>), and a <strong>Sign out</strong> icon button.</span>
+        </li>
+        <li>
+          <span class="callout-num">2</span>
+          <span><strong>Active Workspace:</strong> Quick-switch grid of workspaces returned by the backend for the current user.</span>
+        </li>
+        <li>
+          <span class="callout-num">3</span>
+          <span><strong>Current Project:</strong> Shows the active project name and total project count in the selected workspace.</span>
+        </li>
+        <li>
+          <span class="callout-num">4</span>
+          <span><strong>Quick Actions:</strong> <strong>Open Side Panel</strong> launches Chrome's Side Panel and closes the popup; <strong>Hide/Show Overlay on Claude</strong> toggles the floating widget.</span>
+        </li>
+      </ul>
+
+      <ol class="steps">
+        <li>Click a workspace tile under <strong>Active Workspace</strong> to switch context (the first project in that workspace is selected automatically).</li>
+        <li>Click <strong>Open Side Panel</strong> for full workspace browsing and Admin controls.</li>
+        <li>Use <strong>Hide Overlay on Claude</strong> when you want an unobstructed view of <code>claude.ai</code>.</li>
+      </ol>
+    </section>
+
+    <!-- PAGE 5: SIDE PANEL WORKSPACE BROWSER (EMPLOYEE VIEW) -->
+    <section class="page-break">
+      <h2>Side Panel workspace browser</h2>
+      <p class="lead">
+        The Chrome Side Panel provides a persistent workspace and project browser alongside <code>claude.ai</code>.
+        Employees only see workspaces and projects explicitly assigned to their account.
+      </p>
+
+      <div class="shot-block">
+        <div class="shot-frame shot-tall">
+          <img src="../assets/annotated/08-sidepanel-employee.png" alt="Employee Side Panel View" />
+        </div>
+      </div>
+
+      <div class="shot-caption">Side Panel signed in as an Employee (devops@company.com)</div>
+
+      <ul class="callout-list">
+        <li>
+          <span class="callout-num">1</span>
+          <span><strong>Account Header:</strong> Shows user name, email, <code>EMPLOYEE</code> role badge, and <strong>Sign out</strong> button.</span>
+        </li>
+        <li>
+          <span class="callout-num">2</span>
+          <span><strong>Focus Mode Active:</strong> Automatically locked on for <code>EMPLOYEE</code> accounts to keep Claude's left sidebar hidden. Click the refresh icon on the right to re-sync from the server.</span>
+        </li>
+        <li>
+          <span class="callout-num">3</span>
+          <span><strong>Workspaces &amp; Assigned Projects:</strong> Displays only backend-authorized items (here, <strong>DevOps &amp; Cloud → devorbit</strong>), with an inline <strong>Open</strong> link.</span>
+        </li>
+        <li>
+          <span class="callout-num">4</span>
+          <span><strong>Open Project in Claude:</strong> Primary button launching the project's linked <code>https://claude.ai/project/...</code> URL.</span>
+        </li>
+      </ul>
+
+      <ol class="steps">
+        <li>Select a workspace from <strong>Workspaces</strong> to filter <strong>Assigned Projects</strong>.</li>
+        <li>Click a project or click <strong>Open devorbit in Claude</strong> to jump directly to that Claude project.</li>
+        <li>If no projects are assigned yet, the Side Panel displays an empty-state notice instructing you to contact an Admin.</li>
+      </ol>
+    </section>
+
+    <!-- PAGE 6: ADMIN CONTROLS -->
+    <section class="page-break">
+      <h2>Admin controls and employee assignments</h2>
+      <p class="lead">
+        Users with the <code>ADMIN</code> role see an additional <strong>Admin Controls</strong> section at the bottom
+        of the Side Panel to manage workspaces, projects, and employee access.
+      </p>
+
+      <div class="shot-block">
+        <div class="shot-frame shot-tall">
+          <img src="../assets/annotated/05-sidepanel-admin.png" alt="Admin Side Panel View" />
+        </div>
+      </div>
+
+      <div class="shot-caption">Side Panel signed in as Admin (admin@company.com)</div>
+
+      <ul class="callout-list">
+        <li>
+          <span class="callout-num">1</span>
+          <span><strong>Admin Session Header:</strong> Displays the <code>ADMIN</code> badge and <strong>Sign out</strong> button.</span>
+        </li>
+        <li>
+          <span class="callout-num">2</span>
+          <span><strong>Hide Claude Sidebar &amp; Refresh:</strong> Admins can freely toggle Focus Mode on or off and refresh the workspace list.</span>
+        </li>
+        <li>
+          <span class="callout-num">3</span>
+          <span><strong>All Workspaces &amp; Projects:</strong> Admins see every workspace and project across the organization.</span>
+        </li>
+        <li>
+          <span class="callout-num">4</span>
+          <span><strong>Create Workspace &amp; Project:</strong> Add a new workspace by name, or create a new project inside the active workspace with an optional <code>https://claude.ai/project/...</code> or <code>/chat/...</code> URL.</span>
+        </li>
+        <li>
+          <span class="callout-num">5</span>
+          <span><strong>Assigned Employees:</strong> View employees assigned to the selected project, remove access via the trash icon, or select an employee from the dropdown and click <strong>Assign</strong>.</span>
+        </li>
+      </ul>
+    </section>
+
+    <!-- PAGE 7: FLOATING OVERLAY ON CLAUDE.AI -->
+    <section class="page-break">
+      <h2>Floating Overlay on claude.ai</h2>
+      <p class="lead">
+        The content script injects a right-edge floating widget inside an open <code>ShadowRoot</code> with isolated
+        Tailwind CSS so styles never leak to or from <code>claude.ai</code>.
+      </p>
+
+      <div class="shot-block">
+        <div class="shot-frame shot-wide">
+          <img src="../assets/annotated/06-overlay-collapsed.png" alt="Collapsed Floating Pill on claude.ai" />
+        </div>
+      </div>
+      <div class="shot-caption">Collapsed CW pill on the right edge of claude.ai</div>
+
+      <div class="shot-block">
+        <div class="shot-frame shot-wide">
+          <img src="../assets/annotated/07-overlay-admin-expanded.png" alt="Expanded Floating Overlay on claude.ai" />
+        </div>
+      </div>
+      <div class="shot-caption">Expanded Floating Overlay (Admin view with Claude sidebar visible)</div>
+
+      <ul class="callout-list">
+        <li>
+          <span class="callout-num">1</span>
+          <span><strong>Claude Native Sidebar:</strong> Remains untouched when Focus Mode is off (Admin default).</span>
+        </li>
+        <li>
+          <span class="callout-num">2</span>
+          <span><strong>Overlay Header Controls:</strong> Focus Mode toggle (Admin only), Light/Dark theme toggle, Open Side Panel, Sign out, and Collapse to pill.</span>
+        </li>
+        <li>
+          <span class="callout-num">3</span>
+          <span><strong>Workspace &amp; Project Quick-Switcher:</strong> Switch active workspace and project directly from <code>claude.ai</code>.</span>
+        </li>
+        <li>
+          <span class="callout-num">4</span>
+          <span><strong>Pinned Chats &amp; URL Footer:</strong> Lists pinned chat links for the active project and displays the detected chat ID or <code>Claude Home</code> status.</span>
+        </li>
+      </ul>
+    </section>
+
+    <!-- PAGE 8: FOCUS MODE & ROUTE GUARD -->
+    <section class="page-break">
+      <h2>Focus Mode and employee route guard</h2>
+      <p class="lead">
+        When an <code>EMPLOYEE</code> signs in, Focus Mode hides Claude's native left sidebar and the Route Guard
+        prevents navigating to unassigned Claude projects or the <code>/projects</code> directory.
+      </p>
+
+      <div class="shot-block">
+        <div class="shot-frame shot-wide">
+          <img src="../assets/annotated/09-overlay-employee-focus.png" alt="Employee Focus Mode on claude.ai" />
+        </div>
+      </div>
+      <div class="shot-caption">Employee view with Focus Mode hiding Claude's left sidebar</div>
+
+      <div class="shot-block">
+        <div class="shot-frame shot-wide">
+          <img src="../assets/annotated/10-route-restricted.png" alt="Route Restricted Modal" />
+        </div>
+      </div>
+      <div class="shot-caption">Route Restricted overlay triggered on /projects or unassigned /project/&lt;id&gt; URLs</div>
+
+      <ul class="callout-list">
+        <li>
+          <span class="callout-num">1</span>
+          <span><strong>Hidden Claude Sidebar &amp; Restricted Notice:</strong> Focus Mode hides <code>[aria-label="Sidebar"]</code> via <code>data-cw-claude-sidebar</code>; unauthorized routes display the <strong>Route Restricted</strong> modal with the restriction reason.</span>
+        </li>
+        <li>
+          <span class="callout-num">2</span>
+          <span><strong>Automatic Redirect &amp; Scoped Overlay:</strong> The employee is automatically redirected to their assigned project URL (e.g., <strong>Go to devorbit</strong>), or can click <strong>Sign out</strong>.</span>
+        </li>
+      </ul>
+    </section>
+
+    <!-- PAGE 9: BACKEND API, RBAC & AUDIT LOGGING -->
+    <section class="page-break">
+      <h2>Backend API, RBAC, and audit logging</h2>
+      <p class="lead">
+        The Node.js + Express backend validates all requests with Zod, enforces JWT authentication and role checks, and
+        persists audit records in PostgreSQL via Prisma ORM.
+      </p>
+
+      <h3>REST API Endpoints</h3>
+      <table class="info-table">
+        <thead>
+          <tr>
+            <th>Method &amp; Path</th>
+            <th>Access</th>
+            <th>Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>GET /health</code></td>
+            <td>Public</td>
+            <td>Returns service health status (<code>{"status":"ok"}</code>).</td>
+          </tr>
+          <tr>
+            <td><code>POST /api/auth/login</code></td>
+            <td>Public</td>
+            <td>Validates email/password, returns user summary + access/refresh JWTs, logs <code>AUTH_LOGIN</code>.</td>
+          </tr>
+          <tr>
+            <td><code>POST /api/auth/refresh</code></td>
+            <td>Public</td>
+            <td>Exchanges a valid refresh token for new access and refresh tokens.</td>
+          </tr>
+          <tr>
+            <td><code>GET /api/auth/me</code></td>
+            <td>Authenticated</td>
+            <td>Returns the current active user profile.</td>
+          </tr>
+          <tr>
+            <td><code>POST /api/auth/users</code></td>
+            <td><code>ADMIN</code> only</td>
+            <td>Creates a new user account and records <code>USER_CREATED</code>.</td>
+          </tr>
+          <tr>
+            <td><code>GET /api/workspaces</code></td>
+            <td>Authenticated</td>
+            <td>Returns all workspaces/projects for <code>ADMIN</code>, or only assigned ones for <code>EMPLOYEE</code>.</td>
+          </tr>
+          <tr>
+            <td><code>POST /api/workspaces</code></td>
+            <td><code>ADMIN</code> only</td>
+            <td>Creates a workspace and records <code>WORKSPACE_CREATED</code>.</td>
+          </tr>
+          <tr>
+            <td><code>POST /api/projects</code></td>
+            <td><code>ADMIN</code> only</td>
+            <td>Creates a project (with optional <code>claudeProjectUrl</code>) and records <code>PROJECT_CREATED</code>.</td>
+          </tr>
+          <tr>
+            <td><code>GET /api/users</code></td>
+            <td><code>ADMIN</code> only</td>
+            <td>Lists active users for the Admin assignment dropdown.</td>
+          </tr>
+          <tr>
+            <td><code>GET/POST /api/projects/:id/assignments</code></td>
+            <td><code>ADMIN</code> only</td>
+            <td>Lists or assigns employees to a project and records <code>PROJECT_USER_ASSIGNED</code>.</td>
+          </tr>
+          <tr>
+            <td><code>DELETE /api/projects/:id/assignments/:userId</code></td>
+            <td><code>ADMIN</code> only</td>
+            <td>Removes an employee's project access and records <code>PROJECT_USER_UNASSIGNED</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Database Models (PostgreSQL / Prisma)</h3>
+      <ul class="notes">
+        <li><code>User</code> — Stores user identity, bcrypt password hash, <code>Role</code> (<code>ADMIN</code> | <code>EMPLOYEE</code>), and <code>isActive</code> flag.</li>
+        <li><code>Workspace</code> &amp; <code>Project</code> — Workspace hierarchy and optional <code>claudeProjectUrl</code> links.</li>
+        <li><code>ProjectAssignment</code> — Unique <code>(projectId, userId)</code> mapping with <code>assignedById</code>.</li>
+        <li><code>SavedChat</code> &amp; <code>AuditLog</code> — Schema models for saved chat references and immutable audit events.</li>
+      </ul>
+    </section>
+
+    <!-- PAGE 10: TROUBLESHOOTING, FAQ & TECHNICAL LIMITATIONS -->
+    <section class="page-break">
+      <h2>Troubleshooting and technical limitations</h2>
+      <p class="lead">
+        Common issues, solutions, and important security boundaries to keep in mind.
+      </p>
+
+      <h3>Common Errors &amp; Troubleshooting</h3>
+      <ul class="notes">
+        <li>
+          <strong>"Extension was reloaded — please refresh this page (F5) and sign in again":</strong> Chrome
+          invalidates content-script connections to the background worker whenever you reload an unpacked extension.
+          Refresh your open <code>claude.ai</code> tab after reloading in <code>chrome://extensions</code>.
+        </li>
+        <li>
+          <strong>"Password must be at least 8 characters":</strong> Both the extension and backend enforce a minimum
+          8-character password via Zod (<code>LoginRequestSchema</code>).
+        </li>
+        <li>
+          <strong>"Unable to reach backend server":</strong> Confirm Docker Postgres is running on port
+          <code>5433</code> and <code>npm run dev:backend</code> is listening on <code>http://localhost:4000</code>.
+        </li>
+        <li>
+          <strong>Side Panel shows empty projects after role change:</strong> Click the <strong>Refresh</strong> button
+          in the Side Panel header or sign out and sign back in.
+        </li>
+      </ul>
+
+      <h3>Frequently Asked Questions</h3>
+      <ul class="notes">
+        <li>
+          <strong>Does the extension store my Claude login or read my conversations?</strong> No. It never stores Claude
+          credentials, cookies, or session tokens, and never scrapes conversation text.
+        </li>
+        <li>
+          <strong>Why can't employees turn off Focus Mode?</strong> For <code>EMPLOYEE</code> accounts, Focus Mode is
+          automatically enabled and locked in the UI to reduce distractions from unrelated projects.
+        </li>
+        <li>
+          <strong>What happens if an employee disables the extension in Chrome?</strong> Chrome stops all extension
+          scripts when disabled. For strict enforcement on company devices, deploy the extension using Chrome
+          Enterprise policy (<code>ExtensionInstallForcelist</code>).
+        </li>
+      </ul>
+
+      <h3>Current Technical Notes &amp; Limitations</h3>
+      <ul class="notes">
+        <li>
+          <strong>Saved / Pinned Chats:</strong> Currently displayed from local mock data in the extension store; full
+          backend persistence and search are scheduled for Milestone 4.
+        </li>
+        <li>
+          <strong>Direct <code>/chat/&lt;id&gt;</code> URLs:</strong> The Route Guard blocks <code>/projects</code> and
+          unassigned <code>/project/&lt;id&gt;</code> routes; <code>/new</code> and <code>/chat/*</code> routes remain
+          accessible.
+        </li>
+        <li>
+          <strong>Audit Log Viewer:</strong> Audit events are recorded in PostgreSQL (<code>AuditLog</code>), with an
+          Admin viewer UI planned for Milestone 5.
+        </li>
+      </ul>
+    </section>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "claude-workspace-documentation",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "capture": "node scripts/capture-screenshots.mjs",
+    "annotate": "node scripts/annotate-screenshots.mjs",
+    "pdf": "node scripts/build-pdf.mjs",
+    "build": "npm run capture && npm run annotate && npm run pdf"
+  },
+  "dependencies": {
+    "playwright-core": "^1.52.0"
+  }
+}

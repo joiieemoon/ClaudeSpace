@@ -1,0 +1,22 @@
+{
+  "name": "claude-workspace-manager",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Production-oriented Chrome Extension (MV3) and backend for managing Claude workspaces, projects, and saved chat references.",
+  "workspaces": [
+    "shared",
+    "extension",
+    "backend"
+  ],
+  "scripts": {
+    "dev:ext": "npm --workspace=extension run dev",
+    "dev:backend": "npm --workspace=backend run dev",
+    "build": "npm --workspace=shared run build && npm --workspace=extension run build && npm --workspace=backend run build",
+    "typecheck": "npm --workspace=shared run typecheck && npm --workspace=extension run typecheck && npm --workspace=backend run typecheck",
+    "test": "npm --workspace=shared run test && npm --workspace=extension run test && npm --workspace=backend run test"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}
