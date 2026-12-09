@@ -5,6 +5,7 @@ import { useWorkspaceStore } from '../stores/workspaceStore';
 const ROOT_HOST_ID = 'claude-workspace-manager-root';
 const STYLE_ID = 'cw-project-header-style';
 const HIDDEN_ATTR = 'data-cw-hide-project-menu';
+const ROW_HIDDEN_ATTR = 'data-cw-hide-row-menu';
 const TITLE_ATTR = 'data-cw-project-title';
 const RENAME_BOUND_ATTR = 'data-cw-rename-bound';
 
@@ -29,7 +30,8 @@ function ensureStyleElement(): void {
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
-    [${HIDDEN_ATTR}="true"] {
+    [${HIDDEN_ATTR}="true"],
+    [${ROW_HIDDEN_ATTR}="true"] {
       display: none !important;
     }
     [${TITLE_ATTR}="true"] {
@@ -109,6 +111,27 @@ function hideHeaderMenu(scope: HTMLElement): void {
         button.setAttribute(HIDDEN_ATTR, 'true');
       }
     });
+}
+
+/**
+ * Sidebar project rows render their own menu button:
+ *   <li data-box="box:project:..." data-group-label="DevOps 3 - Axay">
+ *     ...<button aria-label="More options for DevOps 3 - Axay" aria-haspopup="menu">
+ * Matches every project row regardless of which project is open.
+ */
+const ROW_MENU_SELECTOR = [
+  'li[data-box^="box:project:"] button[aria-label^="More options for" i]',
+  'li[data-row-key^="project:"] button[aria-label^="More options for" i]',
+  '[data-group-label] button[aria-label^="More options for" i]',
+].join(', ');
+
+function hideSidebarProjectMenus(): void {
+  document.querySelectorAll<HTMLElement>(ROW_MENU_SELECTOR).forEach((button) => {
+    if (button.closest(`#${ROOT_HOST_ID}`)) return;
+    if (button.getAttribute(ROW_HIDDEN_ATTR) !== 'true') {
+      button.setAttribute(ROW_HIDDEN_ATTR, 'true');
+    }
+  });
 }
 
 function selectRenameText(previousName: string): void {
@@ -196,10 +219,11 @@ function bindDoubleClickRename(button: HTMLButtonElement, projectName: string): 
 
 export function applyProjectHeaderPolish(): void {
   ensureStyleElement();
+  hideSidebarProjectMenus();
 
   const project = findProjectForCurrentUrl();
   if (!project) {
-    clearProjectHeaderPolish();
+    clearHeaderMenuHidden();
     return;
   }
 
@@ -221,10 +245,17 @@ export function applyProjectHeaderPolish(): void {
   if (renameButton) bindDoubleClickRename(renameButton, project.name);
 }
 
-export function clearProjectHeaderPolish(): void {
+function clearHeaderMenuHidden(): void {
   document
     .querySelectorAll<HTMLElement>(`[${HIDDEN_ATTR}]`)
     .forEach((element) => element.removeAttribute(HIDDEN_ATTR));
+}
+
+export function clearProjectHeaderPolish(): void {
+  clearHeaderMenuHidden();
+  document
+    .querySelectorAll<HTMLElement>(`[${ROW_HIDDEN_ATTR}]`)
+    .forEach((element) => element.removeAttribute(ROW_HIDDEN_ATTR));
   document
     .querySelectorAll<HTMLElement>(`[${TITLE_ATTR}]`)
     .forEach((element) => element.removeAttribute(TITLE_ATTR));
