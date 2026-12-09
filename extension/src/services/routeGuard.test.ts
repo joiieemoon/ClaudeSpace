@@ -20,6 +20,15 @@ const RND_PROJECT: Project = {
     'https://claude.ai/project/01a08f11-0101-70f6-b201-42c9d6aaa0fc',
 };
 
+const CODE_PROJECT: Project = {
+  id: 'seed-proj-code',
+  workspaceId: 'ws-claude-space',
+  name: "Jainil's Claude space",
+  color: '#D97757',
+  claudeProjectUrl:
+    'https://claude.ai/code/project/chan_01Ah7u3jf9KE53WGJXKZC49w',
+};
+
 const QA_PROJECT: Project = {
   id: 'seed-proj-qa',
   workspaceId: 'ws-eng',
@@ -82,6 +91,23 @@ describe('isRouteAllowedForUser', () => {
     );
     expect(qaCheck.allowed).toBe(false);
     expect(qaCheck.redirectUrl).toBe(QA_PROJECT.claudeProjectUrl);
+  });
+
+  it('handles claude.ai/code/project URLs for employees', () => {
+    const own = isRouteAllowedForUser(
+      `${CODE_PROJECT.claudeProjectUrl}?tab=artifacts`,
+      'EMPLOYEE',
+      [CODE_PROJECT],
+    );
+    expect(own.allowed).toBe(true);
+
+    const other = isRouteAllowedForUser(
+      CODE_PROJECT.claudeProjectUrl!,
+      'EMPLOYEE',
+      [DEVORBIT_PROJECT],
+    );
+    expect(other.allowed).toBe(false);
+    expect(other.redirectUrl).toBe(DEVORBIT_PROJECT.claudeProjectUrl);
   });
 
   it('detects Claude account mismatch when assigned project hits /projects/no-permission', () => {

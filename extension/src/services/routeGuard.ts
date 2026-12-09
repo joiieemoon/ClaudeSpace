@@ -13,7 +13,7 @@ function extractProjectId(rawUrl: string): string | null {
     if (parsed.hostname !== 'claude.ai') {
       return null;
     }
-    const match = /^\/project\/([a-zA-Z0-9_-]+)/.exec(parsed.pathname);
+    const match = /^\/(?:code\/)?project\/([a-zA-Z0-9_-]+)/.exec(parsed.pathname);
     return match?.[1] ?? null;
   } catch {
     return null;

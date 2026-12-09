@@ -17,7 +17,8 @@ export const ClaudeUrlSchema = z
           parsed.protocol === 'https:' &&
           parsed.hostname === 'claude.ai' &&
           (parsed.pathname.startsWith('/chat/') ||
-            parsed.pathname.startsWith('/project/'))
+            parsed.pathname.startsWith('/project/') ||
+            parsed.pathname.startsWith('/code/project/'))
         );
       } catch {
         return false;

@@ -4,18 +4,34 @@ import { PrismaClient, Role } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
-const ADMIN_EMAIL = 'shubham@claudespace.com';
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? 'Shubham@Moon2026';
+// Real accounts. Passwords are read from SEED_* env vars when provided,
+// otherwise these defaults are used.
+interface SeedUser {
+  email: string;
+  name: string;
+  role: Role;
+  password: string;
+}
 
-// Demo data created by seed.ts — removed so the workspace list matches the real
-// Claude project list instead of showing placeholder content.
-const DEMO_WORKSPACE_SLUGS = ['devops-cloud', 'research-development', 'engineering'];
-const DEMO_USER_EMAILS = [
-  'admin@company.com',
-  'devops@company.com',
-  'rnd@company.com',
-  'qa@company.com',
-  'employee@company.com',
+const USERS: SeedUser[] = [
+  {
+    email: 'shubham@moontechnolabs.com',
+    name: 'Shubham',
+    role: Role.ADMIN,
+    password: process.env.SEED_PASSWORD_SHUBHAM ?? 'Shubham@Moon2026',
+  },
+  {
+    email: 'yash.p@moontechnolabs.com',
+    name: 'Yash P',
+    role: Role.EMPLOYEE,
+    password: process.env.SEED_PASSWORD_YASH ?? 'Yash@Moon2026',
+  },
+  {
+    email: 'akshay@moontechnolabs.com',
+    name: 'Akshay',
+    role: Role.EMPLOYEE,
+    password: process.env.SEED_PASSWORD_AKSHAY ?? 'Akshay@Moon2026',
+  },
 ];
 
 interface SeedProject {
@@ -23,6 +39,8 @@ interface SeedProject {
   name: string;
   color: string;
   description: string;
+  claudeProjectUrl: string;
+  ownerEmail: string;
 }
 
 interface SeedWorkspace {
@@ -45,12 +63,18 @@ const LAYOUT: SeedWorkspace[] = [
         name: 'DevOps 3 - Axay',
         color: '#2F6FED',
         description: 'DevOps pod 3',
+        claudeProjectUrl:
+          'https://claude.ai/project/01a20714-21eb-7078-8093-7edfecdb782d',
+        ownerEmail: 'akshay@moontechnolabs.com',
       },
       {
         key: 'devops-4-yash',
         name: 'DevOps 4 - Yash',
         color: '#16A34A',
         description: 'DevOps pod 4',
+        claudeProjectUrl:
+          'https://claude.ai/project/01a20cb3-a981-75c6-a16a-0ad068b3c87d',
+        ownerEmail: 'yash.p@moontechnolabs.com',
       },
     ],
   },
@@ -58,54 +82,74 @@ const LAYOUT: SeedWorkspace[] = [
     name: 'Claude Space',
     slug: 'claude-space',
     icon: 'layers',
-    description: 'Shared and personal Claude projects',
+    description: 'Admin-only Claude projects',
     projects: [
       {
         key: 'jainils-claude-space',
         name: "Jainil's Claude space",
         color: '#D97757',
-        description: "Jainil's personal Claude project",
+        description: "Jainil's Claude project",
+        claudeProjectUrl:
+          'https://claude.ai/code/project/chan_01Ah7u3jf9KE53WGJXKZC49w',
+        ownerEmail: 'shubham@moontechnolabs.com',
       },
       {
         key: 'sj',
         name: 'SJ',
         color: '#8B5CF6',
         description: 'SJ project',
+        claudeProjectUrl:
+          'https://claude.ai/project/01a20716-2a18-733b-9291-d6b9e7d78c29',
+        ownerEmail: 'shubham@moontechnolabs.com',
       },
     ],
   },
 ];
 
-async function main(): Promise<void> {
-  // 1. Admin account first, so access never depends on the cleanup below.
-  const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 12);
-  const admin = await prisma.user.upsert({
-    where: { email: ADMIN_EMAIL },
-    update: {
-      name: 'Shubham',
-      passwordHash,
-      role: Role.ADMIN,
-      isActive: true,
-    },
-    create: {
-      name: 'Shubham',
-      email: ADMIN_EMAIL,
-      passwordHash,
-      role: Role.ADMIN,
-    },
-  });
-  console.log(`Admin ready: ${admin.email}`);
+// Accounts and demo content from earlier seeds that must not stay live.
+const RETIRED_EMAILS = [
+  'shubham@claudespace.com',
+  'admin@company.com',
+  'devops@company.com',
+  'rnd@company.com',
+  'qa@company.com',
+  'employee@company.com',
+];
+const RETIRED_WORKSPACE_SLUGS = ['devops-cloud', 'research-development', 'engineering'];
 
-  // 2. Settings row the app reads at login.
+async function main(): Promise<void> {
+  // 1. Accounts first, so access never depends on the cleanup below.
+  const usersByEmail = new Map<string, { id: string; email: string; role: Role }>();
+  for (const user of USERS) {
+    const passwordHash = await bcrypt.hash(user.password, 12);
+    const row = await prisma.user.upsert({
+      where: { email: user.email },
+      update: {
+        name: user.name,
+        passwordHash,
+        role: user.role,
+        isActive: true,
+      },
+      create: {
+        name: user.name,
+        email: user.email,
+        passwordHash,
+        role: user.role,
+      },
+    });
+    usersByEmail.set(user.email, { id: row.id, email: row.email, role: row.role });
+    console.log(`User ready: ${row.email} (${row.role})`);
+  }
+
   await prisma.appSettings.upsert({
     where: { id: 'default' },
     update: {},
     create: { id: 'default' },
   });
 
-  // 3. Workspaces + projects mirrored from the Claude project list.
+  // 2. Workspaces + projects + strict one-owner assignments.
   for (const workspace of LAYOUT) {
-    const row = await prisma.workspace.upsert({
+    const ws = await prisma.workspace.upsert({
       where: { slug: workspace.slug },
       update: {
         name: workspace.name,
@@ -121,62 +165,78 @@ async function main(): Promise<void> {
     });
 
     for (const project of workspace.projects) {
-      const created = await prisma.project.upsert({
+      const owner = usersByEmail.get(project.ownerEmail);
+      if (!owner) {
+        throw new Error(`Owner ${project.ownerEmail} was not created`);
+      }
+
+      const row = await prisma.project.upsert({
         where: { id: `seed-${project.key}` },
         update: {
-          workspaceId: row.id,
+          workspaceId: ws.id,
           name: project.name,
           color: project.color,
           description: project.description,
+          claudeProjectUrl: project.claudeProjectUrl,
         },
         create: {
           id: `seed-${project.key}`,
-          workspaceId: row.id,
+          workspaceId: ws.id,
           name: project.name,
           color: project.color,
           description: project.description,
+          claudeProjectUrl: project.claudeProjectUrl,
         },
       });
 
+      // Exactly one employee owns a project: drop every other assignment.
+      await prisma.projectAssignment.deleteMany({
+        where: { projectId: row.id, userId: { not: owner.id } },
+      });
       await prisma.projectAssignment.upsert({
-        where: {
-          projectId_userId: { projectId: created.id, userId: admin.id },
-        },
+        where: { projectId_userId: { projectId: row.id, userId: owner.id } },
         update: {},
         create: {
-          projectId: created.id,
-          userId: admin.id,
-          assignedById: admin.id,
+          projectId: row.id,
+          userId: owner.id,
+          assignedById: owner.id,
         },
       });
     }
   }
 
-  // 4. Drop the placeholder demo content.
+  // 3. Retire old demo accounts and placeholder workspaces.
   const removedWorkspaces = await prisma.workspace.deleteMany({
-    where: { slug: { in: DEMO_WORKSPACE_SLUGS } },
+    where: { slug: { in: RETIRED_WORKSPACE_SLUGS } },
   });
   const removedUsers = await prisma.user.deleteMany({
-    where: { email: { in: DEMO_USER_EMAILS } },
+    where: { email: { in: RETIRED_EMAILS } },
   });
   console.log(
-    `Removed ${removedWorkspaces.count} demo workspaces and ${removedUsers.count} demo users`,
+    `Removed ${removedWorkspaces.count} retired workspaces and ${removedUsers.count} retired users`,
   );
 
-  // 5. Report the final shape of the account.
+  // 4. Report the final shape, per user.
   const workspaces = await prisma.workspace.findMany({
-    include: { projects: { orderBy: { createdAt: 'asc' } } },
+    include: {
+      projects: {
+        orderBy: { createdAt: 'asc' },
+        include: {
+          assignments: { include: { user: { select: { email: true } } } },
+        },
+      },
+    },
     orderBy: { createdAt: 'asc' },
   });
 
-  console.log('\nWorkspace layout:');
+  console.log('\nFinal layout:');
   for (const w of workspaces) {
-    console.log(`  ${w.name} (${w.projects.length} project(s))`);
+    console.log(`  ${w.name}`);
     for (const p of w.projects) {
-      console.log(`    - ${p.name}`);
+      const owners = p.assignments.map((a) => a.user.email).join(', ') || '(unassigned)';
+      console.log(`    - ${p.name}  ->  ${owners}`);
     }
   }
-  console.log(`\nTotal: ${workspaces.length} workspaces`);
 }
 
 main()

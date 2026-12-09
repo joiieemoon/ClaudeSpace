@@ -1,9 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import {
   ClaudeChatUrlSchema,
+  ClaudeUrlSchema,
   SavedChatRefSchema,
   extractClaudeChatId,
 } from './workspace.js';
+
+describe('ClaudeUrlSchema', () => {
+  it('accepts project URLs in both supported shapes', () => {
+    expect(
+      ClaudeUrlSchema.safeParse(
+        'https://claude.ai/project/01a20714-21eb-7078-8093-7edfecdb782d',
+      ).success,
+    ).toBe(true);
+    expect(
+      ClaudeUrlSchema.safeParse(
+        'https://claude.ai/code/project/chan_01Ah7u3jf9KE53WGJXKZC49w',
+      ).success,
+    ).toBe(true);
+  });
+
+  it('still rejects non-Claude and unrelated paths', () => {
+    expect(ClaudeUrlSchema.safeParse('https://claude.ai/projects').success).toBe(false);
+    expect(ClaudeUrlSchema.safeParse('https://example.com/project/abc').success).toBe(false);
+  });
+});
 
 describe('ClaudeChatUrlSchema', () => {
   it('accepts valid claude.ai chat URLs', () => {
