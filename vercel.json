@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "regions": ["sin1"],
   "buildCommand": "npm --workspace=shared run build && npm --workspace=backend run prisma:generate && npm --workspace=backend run build",
   "outputDirectory": "public",
   "rewrites": [
