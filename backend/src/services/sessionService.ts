@@ -1,6 +1,5 @@
 import type {
   AppSettings,
-  HeartbeatRequest,
   Role,
   UserSessionSummary,
 } from '@claude-workspace/shared';
@@ -23,15 +22,6 @@ export class SessionService {
     private readonly auditLogs: AuditLogRepository = prismaAuditLogRepository,
     private readonly mailer: EmailSender = nodemailerEmailSender,
   ) {}
-
-  async recordHeartbeat(userId: string, input: HeartbeatRequest): Promise<void> {
-    await this.sessions.upsertHeartbeat({
-      userId,
-      deviceId: input.deviceId,
-      status: input.status,
-      ...(input.activeUrl ? { activeUrl: input.activeUrl } : {}),
-    });
-  }
 
   async recordLogout(
     userId: string,
@@ -100,27 +90,6 @@ export class SessionService {
       metadata: { allowEmployeeLogout },
     });
     return updated;
-  }
-
-  async checkStaleSessions(staleAfterMs = 3 * 60 * 1000): Promise<number> {
-    const cutoff = new Date(Date.now() - staleAfterMs);
-    const stale = await this.sessions.findStaleEmployeeSessions(cutoff);
-    if (stale.length === 0) {
-      return 0;
-    }
-
-    for (const s of stale) {
-      await this.sessions.markOfflineAndAlerted(s.id);
-      await this.auditLogs.record({
-        actorId: s.userId,
-        action: 'SESSION_OFFLINE_ALERT',
-        targetType: 'UserSession',
-        targetId: s.id,
-        metadata: { deviceId: s.deviceId, userEmail: s.userEmail },
-      });
-    }
-
-    return stale.length;
   }
 }
 

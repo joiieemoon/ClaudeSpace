@@ -12,8 +12,6 @@ import {
   type StoredAuthSession,
 } from '../services/storage';
 
-const HEARTBEAT_ALARM_NAME = 'cw-session-heartbeat';
-
 export type RuntimeMessage =
   | { type: 'OPEN_SIDE_PANEL' }
   | { type: 'PING' }
@@ -42,15 +40,6 @@ async function parseErrorMessage(res: Response): Promise<string> {
   }
 }
 
-function ensureHeartbeatAlarm(): void {
-  if (!chrome.alarms) return;
-  chrome.alarms.get(HEARTBEAT_ALARM_NAME, (existing) => {
-    if (!existing) {
-      chrome.alarms.create(HEARTBEAT_ALARM_NAME, { periodInMinutes: 1 });
-    }
-  });
-}
-
 async function syncUninstallUrl(session: StoredAuthSession | null): Promise<void> {
   if (!chrome.runtime?.setUninstallURL) return;
   try {
@@ -63,42 +52,6 @@ async function syncUninstallUrl(session: StoredAuthSession | null): Promise<void
   } catch {
     // Ignore unsupported uninstall URL errors
   }
-}
-
-async function sendHeartbeat(forcedStatus?: 'CLAUDE_CLOSED'): Promise<void> {
-  const session = await loadAuthSession();
-  if (!session) return;
-
-  const deviceId = await getOrCreateDeviceId();
-  let status: 'ACTIVE_ON_CLAUDE' | 'IDLE' | 'CLAUDE_CLOSED' = 'ACTIVE_ON_CLAUDE';
-  let activeUrl: string | undefined;
-
-  if (forcedStatus === 'CLAUDE_CLOSED') {
-    status = 'CLAUDE_CLOSED';
-  } else {
-    const claudeTabs = await chrome.tabs.query({ url: 'https://claude.ai/*' });
-    if (claudeTabs.length === 0) {
-      status = 'CLAUDE_CLOSED';
-    } else {
-      activeUrl = claudeTabs.find((t) => t.active)?.url ?? claudeTabs[0]?.url;
-      if (chrome.idle?.queryState) {
-        const idleState = await chrome.idle.queryState(120);
-        if (idleState !== 'active') {
-          status = 'IDLE';
-        }
-      }
-    }
-  }
-
-  await handleApiRequest({
-    path: '/api/sessions/heartbeat',
-    method: 'POST',
-    body: {
-      deviceId,
-      status,
-      ...(activeUrl ? { activeUrl } : {}),
-    },
-  }).catch(() => {});
 }
 
 async function handleLogin(
@@ -133,9 +86,7 @@ async function handleLogin(
     apiBaseUrl,
   };
   await saveAuthSession(session);
-  ensureHeartbeatAlarm();
   await syncUninstallUrl(session);
-  void sendHeartbeat();
 
   return { ok: true, data: { user: parsed.data.user } };
 }
@@ -239,35 +190,12 @@ chrome.runtime.onInstalled.addListener(() => {
   if (chrome.sidePanel?.setPanelBehavior) {
     void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
   }
-  ensureHeartbeatAlarm();
   void loadAuthSession().then((s) => syncUninstallUrl(s));
 });
 
 chrome.runtime.onStartup.addListener(() => {
-  ensureHeartbeatAlarm();
-  void loadAuthSession().then((s) => {
-    void syncUninstallUrl(s);
-    if (s) void sendHeartbeat();
-  });
+  void loadAuthSession().then((s) => syncUninstallUrl(s));
 });
-
-if (chrome.alarms) {
-  chrome.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === HEARTBEAT_ALARM_NAME) {
-      void sendHeartbeat();
-    }
-  });
-}
-
-if (chrome.tabs?.onRemoved) {
-  chrome.tabs.onRemoved.addListener(() => {
-    void chrome.tabs.query({ url: 'https://claude.ai/*' }).then((tabs) => {
-      if (tabs.length === 0) {
-        void sendHeartbeat('CLAUDE_CLOSED');
-      }
-    });
-  });
-}
 
 chrome.runtime.onMessage.addListener(
   (

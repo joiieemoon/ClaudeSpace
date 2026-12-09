@@ -6,9 +6,7 @@
   "permissions": [
     "storage",
     "sidePanel",
-    "activeTab",
-    "alarms",
-    "idle"
+    "activeTab"
   ],
   "host_permissions": [
     "https://claude.ai/*",

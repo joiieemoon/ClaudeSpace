@@ -66,15 +66,6 @@ describe('SessionService', () => {
     service = new SessionService(sessionRepo, auditRepo, mailer);
   });
 
-  it('records heartbeat states', async () => {
-    await service.recordHeartbeat('emp-1', {
-      deviceId: 'dev-1',
-      status: 'ACTIVE_ON_CLAUDE',
-    });
-    expect(heartbeats).toHaveLength(1);
-    expect(heartbeats[0]?.status).toBe('ACTIVE_ON_CLAUDE');
-  });
-
   it('sends admin email and logs audit event when an employee logs out', async () => {
     await service.recordLogout('emp-1', 'devops@company.com', 'EMPLOYEE', 'dev-1');
 
@@ -82,24 +73,6 @@ describe('SessionService', () => {
     expect(auditLogs.some((l) => l.action === 'AUTH_LOGOUT')).toBe(true);
     expect(sentEmails).toHaveLength(1);
     expect(sentEmails[0]?.subject).toContain('devops@company.com');
-  });
-
-  it('marks stale employee sessions offline and logs audit event without emailing admin', async () => {
-    staleList = [
-      {
-        id: 'sess-1',
-        userId: 'emp-1',
-        deviceId: 'dev-1',
-        userEmail: 'devops@company.com',
-        userName: 'DevOps Member',
-      },
-    ];
-
-    const count = await service.checkStaleSessions();
-    expect(count).toBe(1);
-    expect(markedOfflineIds).toEqual(['sess-1']);
-    expect(auditLogs.some((l) => l.action === 'SESSION_OFFLINE_ALERT')).toBe(true);
-    expect(sentEmails).toHaveLength(0);
   });
 
   it('toggles allowEmployeeLogout setting and logs audit event', async () => {

@@ -1,27 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
-import type {
-  HeartbeatRequest,
-  UpdateAppSettingsRequest,
-} from '@claude-workspace/shared';
+import type { UpdateAppSettingsRequest } from '@claude-workspace/shared';
 import { UnauthorizedError } from '../lib/errors.js';
 import { sessionService } from '../services/sessionService.js';
-
-export async function heartbeatController(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    if (!req.user) throw new UnauthorizedError();
-    await sessionService.recordHeartbeat(
-      req.user.id,
-      req.body as HeartbeatRequest,
-    );
-    res.json({ ok: true });
-  } catch (err) {
-    next(err);
-  }
-}
 
 export async function logoutController(
   req: Request,
@@ -50,7 +30,6 @@ export async function listSessionsController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    await sessionService.checkStaleSessions();
     const sessions = await sessionService.listSessions();
     res.json({ sessions });
   } catch (err) {

@@ -1,11 +1,7 @@
 import { Router } from 'express';
-import {
-  HeartbeatRequestSchema,
-  UpdateAppSettingsRequestSchema,
-} from '@claude-workspace/shared';
+import { UpdateAppSettingsRequestSchema } from '@claude-workspace/shared';
 import {
   getSettingsController,
-  heartbeatController,
   listSessionsController,
   logoutController,
   uninstallAlertController,
@@ -19,12 +15,6 @@ export const sessionRouter = Router();
 sessionRouter.get('/alerts/uninstall', uninstallAlertController);
 
 sessionRouter.post('/auth/logout', requireAuth, logoutController);
-sessionRouter.post(
-  '/sessions/heartbeat',
-  requireAuth,
-  validateBody(HeartbeatRequestSchema),
-  heartbeatController,
-);
 sessionRouter.get(
   '/sessions',
   requireAuth,
