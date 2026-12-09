@@ -6,13 +6,22 @@ const ROOT_HOST_ID = 'claude-workspace-manager-root';
 const STYLE_ID = 'cw-project-header-style';
 const HIDDEN_ATTR = 'data-cw-hide-project-menu';
 const TITLE_ATTR = 'data-cw-project-title';
-const MENU_BUTTON_ATTR = 'data-cw-project-menu-button';
+const RENAME_BOUND_ATTR = 'data-cw-rename-bound';
 
 /**
- * Claude's own "..." menu on a project header exposes Unpin / Archive / Delete.
- * Employees should not be able to archive or delete a managed project, so the
- * menu is hidden and double-clicking the title opens Claude's rename flow
- * directly instead.
+ * Claude renders the project header as:
+ *
+ *   <h2 aria-label="My project">
+ *     <button data-pane-rename aria-label="My project, rename project">
+ *       <span data-pane-title>My project</span>
+ *     </button>
+ *   </h2>
+ *   <button aria-label="More options" aria-haspopup="menu">⋯</button>
+ *
+ * The title button opens the inline rename editor on a *single* click, and the
+ * "..." menu exposes Unpin / Archive / Delete. We hide the menu so a managed
+ * project can't be archived or deleted, and move rename onto a double-click so
+ * a stray click on the title no longer starts editing.
  */
 
 function ensureStyleElement(): void {
@@ -30,6 +39,11 @@ function ensureStyleElement(): void {
   document.head.appendChild(style);
 }
 
+function isVisible(element: HTMLElement): boolean {
+  const rect = element.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
 function findProjectForCurrentUrl(): Project | null {
   const currentId = extractProjectId(window.location.href);
   if (!currentId) return null;
@@ -44,134 +58,140 @@ function findProjectForCurrentUrl(): Project | null {
   );
 }
 
-function isVisible(element: HTMLElement): boolean {
-  const rect = element.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0;
-}
+function findTitleElement(projectName: string): HTMLElement | null {
+  const marked = document.querySelector<HTMLElement>('[data-pane-title]');
+  if (marked && !marked.closest(`#${ROOT_HOST_ID}`) && isVisible(marked)) {
+    return marked;
+  }
 
-/** Innermost header element whose whole text equals the project name. */
-function findTitleElement(name: string): HTMLElement | null {
-  const wanted = name.trim();
+  const wanted = projectName.trim();
   if (!wanted) return null;
 
-  const candidates = document.querySelectorAll<HTMLElement>(
-    'h1, h2, h3, [role="heading"], button, span, div',
+  const headingLabel = document.querySelector<HTMLElement>(
+    `h1[aria-label="${CSS.escape(wanted)}"], h2[aria-label="${CSS.escape(wanted)}"]`,
   );
+  const headingTitle = headingLabel?.querySelector<HTMLElement>('[data-pane-title]');
+  if (headingTitle) return headingTitle;
 
-  let best: HTMLElement | null = null;
+  const candidates = document.querySelectorAll<HTMLElement>(
+    'h1, h2, h3, [role="heading"], span, div',
+  );
   for (const element of candidates) {
     if (element.closest(`#${ROOT_HOST_ID}`)) continue;
     if (element.closest('[role="menu"], [role="dialog"], [role="tooltip"]')) continue;
-    if (element.getAttribute(TITLE_ATTR) === 'true') {
-      best = element;
-      continue;
-    }
     if ((element.textContent ?? '').trim() !== wanted) continue;
     if (!isVisible(element)) continue;
-    // Keep to the top of the page so sidebar items never match.
     if (element.getBoundingClientRect().top > 220) continue;
-
-    // Prefer the deepest node: skip containers that wrap another match.
     const hasMatchingChild = Array.from(element.children).some(
       (child) => (child.textContent ?? '').trim() === wanted,
     );
     if (hasMatchingChild) continue;
-
-    best = element;
-  }
-  return best;
-}
-
-function looksLikeMenuButton(element: HTMLElement): boolean {
-  if (element.hasAttribute(MENU_BUTTON_ATTR)) return true;
-  if (element.tagName !== 'BUTTON') return false;
-  const aria = (element.getAttribute('aria-label') ?? '').toLowerCase();
-  const text = (element.textContent ?? '').trim();
-  return (
-    element.getAttribute('aria-haspopup') === 'menu' ||
-    aria.includes('more') ||
-    aria.includes('option') ||
-    aria.includes('menu') ||
-    aria.includes('setting') ||
-    text === '⋯' ||
-    text === '...'
-  );
-}
-
-function findMenuButtonNear(title: HTMLElement): HTMLButtonElement | null {
-  let scope: HTMLElement | null = title.parentElement;
-  for (let depth = 0; scope && depth < 5; depth += 1) {
-    const buttons = Array.from(scope.querySelectorAll<HTMLElement>('button'));
-    const match = buttons.find(looksLikeMenuButton);
-    if (match) {
-      match.setAttribute(MENU_BUTTON_ATTR, 'true');
-      return match as HTMLButtonElement;
-    }
-    scope = scope.parentElement;
+    return element;
   }
   return null;
 }
 
-function dispatchFullClick(button: HTMLElement): void {
-  const options: MouseEventInit = {
-    bubbles: true,
-    cancelable: true,
-    view: window,
-  };
-  button.dispatchEvent(new PointerEvent('pointerdown', options));
-  button.dispatchEvent(new MouseEvent('mousedown', options));
-  button.dispatchEvent(new PointerEvent('pointerup', options));
-  button.dispatchEvent(new MouseEvent('mouseup', options));
-  button.click();
+function headerScopeFor(title: HTMLElement): HTMLElement | null {
+  return (
+    title.closest<HTMLElement>('h1, h2, h3')?.parentElement ??
+    title.closest<HTMLElement>('button')?.parentElement ??
+    null
+  );
 }
 
-function focusRenameField(previousName: string): void {
+function hideHeaderMenu(scope: HTMLElement): void {
+  scope
+    .querySelectorAll<HTMLElement>(
+      'button[aria-label="More options" i], button[aria-haspopup="menu"][aria-label*="options" i]',
+    )
+    .forEach((button) => {
+      if (button.getAttribute(HIDDEN_ATTR) !== 'true') {
+        button.setAttribute(HIDDEN_ATTR, 'true');
+      }
+    });
+}
+
+function selectRenameText(previousName: string): void {
   window.setTimeout(() => {
-    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-    const scope: ParentNode = dialog ?? document;
     const fields = Array.from(
-      scope.querySelectorAll<HTMLElement>('input, textarea, [contenteditable="true"]'),
+      document.querySelectorAll<HTMLElement>('input, textarea, [contenteditable="true"]'),
     ).filter(isVisible);
 
     const preferred =
       fields.find(
-        (field) =>
-          field instanceof HTMLInputElement && field.value === previousName,
-      ) ?? fields[0];
+        (field) => field instanceof HTMLInputElement && field.value === previousName,
+      ) ?? fields.find((field) => field.getAttribute('contenteditable') === 'true');
 
     if (!preferred) return;
     preferred.focus();
-    if (preferred instanceof HTMLInputElement || preferred instanceof HTMLTextAreaElement) {
+    if (
+      preferred instanceof HTMLInputElement ||
+      preferred instanceof HTMLTextAreaElement
+    ) {
       preferred.select();
+    } else {
+      const range = document.createRange();
+      range.selectNodeContents(preferred);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
     }
-  }, 150);
+  }, 120);
 }
 
-function clickRenameMenuItem(previousName: string, attempt = 0): void {
-  const items = Array.from(
-    document.querySelectorAll<HTMLElement>(
-      '[role="menuitem"], [role="menu"] button, [data-radix-collection-item]',
-    ),
-  );
-  const rename = items.find(
-    (item) => (item.textContent ?? '').trim().toLowerCase() === 'rename',
-  );
+function bindDoubleClickRename(button: HTMLButtonElement, projectName: string): void {
+  if (button.getAttribute(RENAME_BOUND_ATTR) === 'true') return;
+  button.setAttribute(RENAME_BOUND_ATTR, 'true');
 
-  if (rename) {
-    rename.click();
-    focusRenameField(previousName);
-    return;
-  }
-  if (attempt < 24) {
-    window.setTimeout(() => clickRenameMenuItem(previousName, attempt + 1), 50);
-  }
-}
+  // Set while we replay the interaction ourselves, so the guards let it through.
+  let replaying = false;
 
-function beginRename(title: HTMLElement, name: string): void {
-  const menuButton = findMenuButtonNear(title);
-  if (!menuButton) return;
-  dispatchFullClick(menuButton);
-  clickRenameMenuItem(name);
+  const guard = (event: Event): void => {
+    if (replaying) return;
+    // Never interfere once the inline rename field is open.
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    event.stopImmediatePropagation();
+  };
+
+  // Swallow the native single-click rename; only a double-click should edit.
+  // Note: no preventDefault on pointerdown — that would suppress the
+  // compatibility mouse events and stop dblclick from ever firing.
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+    button.addEventListener(type, guard, true);
+  }
+
+  button.addEventListener('dblclick', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    window.getSelection()?.removeAllRanges();
+
+    const init: MouseEventInit = {
+      bubbles: true,
+      cancelable: true,
+      view: window,
+      button: 0,
+    };
+
+    replaying = true;
+    try {
+      button.dispatchEvent(new PointerEvent('pointerdown', init));
+      button.dispatchEvent(new MouseEvent('mousedown', init));
+      button.dispatchEvent(new PointerEvent('pointerup', init));
+      button.dispatchEvent(new MouseEvent('mouseup', init));
+      button.click();
+    } finally {
+      replaying = false;
+    }
+    selectRenameText(projectName);
+  });
 }
 
 export function applyProjectHeaderPolish(): void {
@@ -188,18 +208,17 @@ export function applyProjectHeaderPolish(): void {
 
   if (title.getAttribute(TITLE_ATTR) !== 'true') {
     title.setAttribute(TITLE_ATTR, 'true');
-    title.addEventListener('dblclick', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      window.getSelection()?.removeAllRanges();
-      beginRename(title, project.name);
-    });
   }
 
-  const menuButton = findMenuButtonNear(title);
-  if (menuButton && menuButton.getAttribute(HIDDEN_ATTR) !== 'true') {
-    menuButton.setAttribute(HIDDEN_ATTR, 'true');
-  }
+  const scope = headerScopeFor(title);
+  if (scope) hideHeaderMenu(scope);
+
+  const renameButton =
+    title.closest<HTMLButtonElement>('button') ??
+    scope?.querySelector<HTMLButtonElement>('button[data-pane-rename]') ??
+    null;
+
+  if (renameButton) bindDoubleClickRename(renameButton, project.name);
 }
 
 export function clearProjectHeaderPolish(): void {
