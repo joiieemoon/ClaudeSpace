@@ -20,7 +20,7 @@ export interface StoredAuthSession {
 export const PREFERENCES_STORAGE_KEY = 'cw_preferences_v1';
 export const AUTH_STORAGE_KEY = 'cw_auth_session_v1';
 export const DEVICE_ID_STORAGE_KEY = 'cw_device_id_v1';
-export const DEFAULT_API_BASE_URL = 'http://localhost:4000';
+export const DEFAULT_API_BASE_URL = 'https://claude-workspace-api.vercel.app';
 
 const hasChromeStorage = (): boolean =>
   typeof chrome !== 'undefined' &&

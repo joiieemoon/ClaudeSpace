@@ -107,7 +107,7 @@ export function LoginForm({ compact = false, onSuccess }: LoginFormProps) {
             type="url"
             value={serverUrl}
             onChange={(e) => setServerUrl(e.target.value)}
-            placeholder="http://localhost:4000"
+            placeholder="https://claude-workspace-api.vercel.app"
             className="mt-1.5 w-full rounded-lg border border-[var(--cw-border)] bg-[var(--cw-bg)] px-2.5 py-1.5 text-[11px] outline-none focus:border-[var(--cw-accent)]"
           />
         )}
