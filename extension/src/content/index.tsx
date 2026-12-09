@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client';
 import overlayStyles from '../styles/overlay.css?inline';
 import { useWorkspaceStore } from '../stores/workspaceStore';
 import { FloatingOverlay } from './FloatingOverlay';
+import {
+  applyProjectHeaderPolish,
+  clearProjectHeaderPolish,
+} from './projectHeader';
 
 const ROOT_HOST_ID = 'claude-workspace-manager-root';
 const FOCUS_STYLE_ID = 'cw-focus-mode-style';
@@ -159,6 +163,34 @@ function OverlayApp() {
       }
     };
   }, [isFocusModeEnabled]);
+
+  useEffect(() => {
+    let rafId: number | null = null;
+    const schedule = (): void => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        applyProjectHeaderPolish();
+      });
+    };
+
+    schedule();
+
+    // Re-apply when the workspace list finishes loading or changes.
+    const unsubscribe = useWorkspaceStore.subscribe(schedule);
+
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true });
+    const routePollId = window.setInterval(schedule, 750);
+
+    return () => {
+      observer.disconnect();
+      unsubscribe();
+      window.clearInterval(routePollId);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      clearProjectHeaderPolish();
+    };
+  }, []);
 
   useEffect(() => {
     let lastUrl = window.location.href;

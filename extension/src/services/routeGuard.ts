@@ -7,7 +7,7 @@ export interface RouteAccessResult {
   isClaudeAccountMismatch?: boolean;
 }
 
-function extractProjectId(rawUrl: string): string | null {
+export function extractProjectId(rawUrl: string): string | null {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.hostname !== 'claude.ai') {
