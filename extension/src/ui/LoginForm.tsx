@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { AlertCircle, Loader2, Lock, Server } from 'lucide-react';
+import { AlertCircle, Loader2, Lock, Settings } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 
 interface LoginFormProps {
@@ -31,12 +31,22 @@ export function LoginForm({ compact = false, onSuccess }: LoginFormProps) {
         <div className="w-7 h-7 rounded-lg bg-[var(--cw-accent-soft)] text-[var(--cw-accent)] flex items-center justify-center shrink-0">
           <Lock size={14} />
         </div>
-        <div>
+        <div className="flex-1 min-w-0">
           <h2 className="text-xs font-semibold">Sign in to Workspace</h2>
           <p className="text-[11px] text-[var(--cw-text-muted)]">
             Use your team account credentials
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setShowServerConfig((v) => !v)}
+          aria-label="Server settings"
+          title="Server settings"
+          aria-expanded={showServerConfig}
+          className="shrink-0 rounded p-1 text-[var(--cw-text-muted)] opacity-25 hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
+        >
+          <Settings size={12} />
+        </button>
       </div>
 
       {error && (
@@ -93,25 +103,24 @@ export function LoginForm({ compact = false, onSuccess }: LoginFormProps) {
         />
       </div>
 
-      <div>
-        <button
-          type="button"
-          onClick={() => setShowServerConfig((v) => !v)}
-          className="inline-flex items-center gap-1 text-[10px] text-[var(--cw-text-muted)] hover:text-[var(--cw-text)] cursor-pointer"
-        >
-          <Server size={10} />
-          {showServerConfig ? 'Hide server URL' : 'Configure server URL'}
-        </button>
-        {showServerConfig && (
+      {showServerConfig && (
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="cw-login-server"
+            className="text-[10px] font-medium text-[var(--cw-text-muted)]"
+          >
+            Server URL
+          </label>
           <input
+            id="cw-login-server"
             type="url"
             value={serverUrl}
             onChange={(e) => setServerUrl(e.target.value)}
             placeholder="https://claude-workspace-api.vercel.app"
-            className="mt-1.5 w-full rounded-lg border border-[var(--cw-border)] bg-[var(--cw-bg)] px-2.5 py-1.5 text-[11px] outline-none focus:border-[var(--cw-accent)]"
+            className="w-full rounded-lg border border-[var(--cw-border)] bg-[var(--cw-bg)] px-2.5 py-1.5 text-[11px] outline-none focus:border-[var(--cw-accent)]"
           />
-        )}
-      </div>
+        </div>
+      )}
 
       <button
         type="submit"
