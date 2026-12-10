@@ -23,6 +23,7 @@ export async function listWorkspacesController(
     res.json({
       workspaces,
       allowEmployeeLogout: settings.allowEmployeeLogout,
+      authEmailAlertsEnabled: settings.authEmailAlertsEnabled,
     });
   } catch (err) {
     next(err);

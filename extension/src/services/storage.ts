@@ -7,6 +7,7 @@ export interface ExtensionPreferences {
   isOverlayExpanded: boolean;
   isFocusModeEnabled: boolean;
   allowEmployeeLogout: boolean;
+  authEmailAlertsEnabled: boolean;
   theme: ThemeMode;
   syncVersion?: number;
 }

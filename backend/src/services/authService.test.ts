@@ -8,6 +8,7 @@ import { AuthService } from './authService.js';
 describe('AuthService', () => {
   let users: UserRecord[];
   let recordedLogs: AuditLogInput[];
+  let notifiedLogins: Array<{ id: string; email: string; role: UserRecord['role'] }>;
   let service: AuthService;
 
   beforeEach(async () => {
@@ -31,6 +32,7 @@ describe('AuthService', () => {
       },
     ];
     recordedLogs = [];
+    notifiedLogins = [];
 
     const userRepo: UserRepository = {
       async findByEmail(email) {
@@ -75,7 +77,11 @@ describe('AuthService', () => {
       },
     };
 
-    service = new AuthService(userRepo, auditRepo);
+    service = new AuthService(userRepo, auditRepo, {
+      async recordLogin(id, email, role) {
+        notifiedLogins.push({ id, email, role });
+      },
+    });
   });
 
   it('logs in valid user, returns tokens, and records audit log', async () => {
@@ -89,6 +95,59 @@ describe('AuthService', () => {
     expect(res.tokens.refreshToken).toBeTruthy();
     expect(recordedLogs).toHaveLength(1);
     expect(recordedLogs[0]?.action).toBe('AUTH_LOGIN');
+    expect(notifiedLogins).toEqual([
+      { id: 'usr-1', email: 'admin@company.com', role: 'ADMIN' },
+    ]);
+  });
+
+  it('still signs the user in when the login notification fails', async () => {
+    const userRepo: UserRepository = {
+      async findByEmail() {
+        return users[0] ?? null;
+      },
+      async findById() {
+        return users[0] ?? null;
+      },
+      async listAllActive() {
+        return [];
+      },
+      async listAllUsers() {
+        return [];
+      },
+      async create(input: CreateUserInput) {
+        throw new Error('not used');
+      },
+      async update() {
+        throw new Error('not used');
+      },
+    };
+
+    const resilient = new AuthService(userRepo, {
+      async record(input) {
+        recordedLogs.push(input);
+      },
+    }, {
+      async recordLogin() {
+        throw new Error('smtp down');
+      },
+    });
+
+    const res = await resilient.login({
+      email: 'admin@company.com',
+      password: 'Password123!',
+    });
+
+    expect(res.user.id).toBe('usr-1');
+    expect(res.tokens.accessToken).toBeTruthy();
+  });
+
+  it('does not notify when the credentials are wrong', async () => {
+    await expect(
+      service.login({ email: 'admin@company.com', password: 'WrongPassword!' }),
+    ).rejects.toThrow(UnauthorizedError);
+
+    expect(notifiedLogins).toHaveLength(0);
+    expect(recordedLogs).toHaveLength(0);
   });
 
   it('rejects wrong password or disabled account', async () => {

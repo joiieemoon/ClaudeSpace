@@ -57,11 +57,12 @@ export async function updateSettingsController(
 ): Promise<void> {
   try {
     if (!req.user) throw new UnauthorizedError();
-    const { allowEmployeeLogout } = req.body as UpdateAppSettingsRequest;
-    const settings = await sessionService.updateSettings(
-      req.user.id,
+    const { allowEmployeeLogout, authEmailAlertsEnabled } =
+      req.body as UpdateAppSettingsRequest;
+    const settings = await sessionService.updateSettings(req.user.id, {
       allowEmployeeLogout,
-    );
+      authEmailAlertsEnabled,
+    });
     res.json(settings);
   } catch (err) {
     next(err);

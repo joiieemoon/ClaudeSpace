@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   FolderPlus,
+  Mail,
   Pencil,
   Plus,
   Trash2,
@@ -40,12 +41,14 @@ export function AdminPanel() {
     adminUsers,
     userSessions,
     allowEmployeeLogout,
+    authEmailAlertsEnabled,
     assignmentsByProject,
     createWorkspace,
     createProject,
     fetchAdminUsers,
     fetchSessions,
     toggleAllowEmployeeLogout,
+    toggleAuthEmailAlerts,
     createUser,
     updateUser,
     fetchProjectAssignments,
@@ -207,6 +210,27 @@ export function AdminPanel() {
           disabled={submitting}
           onChange={(e) => void toggleAllowEmployeeLogout(e.target.checked)}
           className="h-4 w-4 accent-[var(--cw-accent)] cursor-pointer"
+        />
+      </label>
+
+      {/* Admin alert: email on login / logout */}
+      <label className="flex items-center justify-between gap-2 rounded-lg border border-[var(--cw-border)] bg-[var(--cw-bg)] px-2.5 py-2 text-xs cursor-pointer">
+        <div className="min-w-0">
+          <div className="font-medium flex items-center gap-1">
+            <Mail size={11} />
+            Login / Logout Emails
+          </div>
+          <div className="text-[10px] text-[var(--cw-text-muted)]">
+            Email admins and jainil@moontechnolabs.com whenever someone signs
+            in or out.
+          </div>
+        </div>
+        <input
+          type="checkbox"
+          checked={authEmailAlertsEnabled}
+          disabled={submitting}
+          onChange={(e) => void toggleAuthEmailAlerts(e.target.checked)}
+          className="h-4 w-4 accent-[var(--cw-accent)] cursor-pointer shrink-0"
         />
       </label>
 

@@ -40,6 +40,7 @@ export interface WorkspaceState {
   isOverlayExpanded: boolean;
   isFocusModeEnabled: boolean;
   allowEmployeeLogout: boolean;
+  authEmailAlertsEnabled: boolean;
   theme: ThemeMode;
   syncVersion: number;
   hydrate: () => Promise<void>;
@@ -58,6 +59,7 @@ export interface WorkspaceState {
   fetchAdminUsers: () => Promise<void>;
   fetchSessions: () => Promise<void>;
   toggleAllowEmployeeLogout: (allow: boolean) => Promise<boolean>;
+  toggleAuthEmailAlerts: (enabled: boolean) => Promise<boolean>;
   createUser: (
     input: RegisterUserRequest,
     assignToProjectId?: string,
@@ -76,6 +78,7 @@ function getPersistedSnapshot(state: WorkspaceState): ExtensionPreferences {
     isOverlayExpanded: state.isOverlayExpanded,
     isFocusModeEnabled: state.isFocusModeEnabled,
     allowEmployeeLogout: state.allowEmployeeLogout,
+    authEmailAlertsEnabled: state.authEmailAlertsEnabled,
     theme: state.theme,
     syncVersion: state.syncVersion,
   };
@@ -107,6 +110,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   isOverlayExpanded: false,
   isFocusModeEnabled: false,
   allowEmployeeLogout: false,
+  authEmailAlertsEnabled: true,
   theme: 'light',
   syncVersion: 0,
 
@@ -140,6 +144,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         isOverlayExpanded: prefs.isOverlayExpanded ?? state.isOverlayExpanded,
         isFocusModeEnabled: prefs.isFocusModeEnabled ?? state.isFocusModeEnabled,
         allowEmployeeLogout: prefs.allowEmployeeLogout ?? state.allowEmployeeLogout,
+        authEmailAlertsEnabled:
+          prefs.authEmailAlertsEnabled ?? state.authEmailAlertsEnabled,
         theme: prefs.theme ?? state.theme,
       };
     });
@@ -151,6 +157,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       const response = await apiRequestViaBackground<{
         workspaces: WorkspaceWithProjects[];
         allowEmployeeLogout?: boolean;
+        authEmailAlertsEnabled?: boolean;
       }>({ path: '/api/workspaces', method: 'GET' });
 
       if (!response.ok || !response.data) {
@@ -166,6 +173,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       );
       const nextAllowLogout =
         response.data.allowEmployeeLogout ?? get().allowEmployeeLogout;
+      const nextEmailAlerts =
+        response.data.authEmailAlertsEnabled ?? get().authEmailAlertsEnabled;
 
       set((state) => {
         const hasCurrentWs = workspaces.some(
@@ -189,6 +198,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
           workspaces,
           projects,
           allowEmployeeLogout: nextAllowLogout,
+          authEmailAlertsEnabled: nextEmailAlerts,
           activeWorkspaceId: nextWsId,
           activeProjectId: nextProjId,
         };
@@ -349,6 +359,24 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     return true;
   },
 
+  toggleAuthEmailAlerts: async (enabled) => {
+    const response = await apiRequestViaBackground<AppSettings>({
+      path: '/api/settings',
+      method: 'PATCH',
+      body: { authEmailAlertsEnabled: enabled },
+    });
+    if (!response.ok || !response.data) {
+      set({ workspaceError: response.ok ? 'Failed to update setting' : response.error });
+      return false;
+    }
+    set((state) => ({
+      authEmailAlertsEnabled: response.data!.authEmailAlertsEnabled,
+      syncVersion: state.syncVersion + 1,
+    }));
+    void savePreferences(getPersistedSnapshot(get()));
+    return true;
+  },
+
   createUser: async (input, assignToProjectId) => {
     set({ workspaceError: null });
     const response = await apiRequestViaBackground<{ user: AdminUser }>({
@@ -449,6 +477,8 @@ export function startStoreSync(): () => void {
       isOverlayExpanded: prefs.isOverlayExpanded ?? state.isOverlayExpanded,
       isFocusModeEnabled: prefs.isFocusModeEnabled ?? state.isFocusModeEnabled,
       allowEmployeeLogout: prefs.allowEmployeeLogout ?? state.allowEmployeeLogout,
+      authEmailAlertsEnabled:
+        prefs.authEmailAlertsEnabled ?? state.authEmailAlertsEnabled,
       theme: prefs.theme ?? state.theme,
       syncVersion: prefs.syncVersion ?? state.syncVersion,
     }));

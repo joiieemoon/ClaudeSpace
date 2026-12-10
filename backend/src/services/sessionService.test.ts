@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { AppSettings } from '@claude-workspace/shared';
 import type { AuditLogInput, AuditLogRepository } from '../repositories/auditLogRepository.js';
-import type { SessionRepository, StaleSessionRecord } from '../repositories/sessionRepository.js';
+import type {
+  SessionRepository,
+  StaleSessionRecord,
+  UpdateAppSettingsInput,
+} from '../repositories/sessionRepository.js';
 import type { EmailAlertPayload, EmailSender } from './emailService.js';
 import { SessionService } from './sessionService.js';
 
@@ -9,7 +14,7 @@ describe('SessionService', () => {
   let staleList: StaleSessionRecord[];
   let markedOfflineIds: string[];
   let loggedOutUsers: string[];
-  let allowEmployeeLogout: boolean;
+  let settings: AppSettings;
   let auditLogs: AuditLogInput[];
   let sentEmails: EmailAlertPayload[];
   let service: SessionService;
@@ -19,7 +24,7 @@ describe('SessionService', () => {
     staleList = [];
     markedOfflineIds = [];
     loggedOutUsers = [];
-    allowEmployeeLogout = false;
+    settings = { allowEmployeeLogout: false, authEmailAlertsEnabled: true };
     auditLogs = [];
     sentEmails = [];
 
@@ -40,11 +45,11 @@ describe('SessionService', () => {
         markedOfflineIds.push(sessionId);
       },
       async getAppSettings() {
-        return { allowEmployeeLogout };
+        return { ...settings };
       },
-      async updateAppSettings(next) {
-        allowEmployeeLogout = next;
-        return { allowEmployeeLogout };
+      async updateAppSettings(input: UpdateAppSettingsInput) {
+        settings = { ...settings, ...input };
+        return { ...settings };
       },
       async listAdminEmails() {
         return ['admin@company.com'];
@@ -66,18 +71,83 @@ describe('SessionService', () => {
     service = new SessionService(sessionRepo, auditRepo, mailer);
   });
 
-  it('sends admin email and logs audit event when an employee logs out', async () => {
+  it('emails admins and logs an audit event when a user logs in', async () => {
+    await service.recordLogin('emp-1', 'devops@company.com', 'EMPLOYEE');
+
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.to).toContain('admin@company.com');
+    expect(sentEmails[0]?.subject).toContain('logged in');
+    expect(sentEmails[0]?.subject).toContain('devops@company.com');
+  });
+
+  it('sends admin email and logs audit event when a user logs out', async () => {
     await service.recordLogout('emp-1', 'devops@company.com', 'EMPLOYEE', 'dev-1');
 
     expect(loggedOutUsers).toContain('emp-1');
     expect(auditLogs.some((l) => l.action === 'AUTH_LOGOUT')).toBe(true);
     expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.to).toContain('admin@company.com');
     expect(sentEmails[0]?.subject).toContain('devops@company.com');
+    expect(sentEmails[0]?.text).toContain('dev-1');
   });
 
-  it('toggles allowEmployeeLogout setting and logs audit event', async () => {
-    const updated = await service.updateSettings('admin-1', true);
+  it('notifies on admin sign-in and sign-out too', async () => {
+    await service.recordLogin('adm-1', 'shubham@moontechnolabs.com', 'ADMIN');
+    await service.recordLogout('adm-1', 'shubham@moontechnolabs.com', 'ADMIN');
+
+    expect(sentEmails).toHaveLength(2);
+    expect(sentEmails[0]?.subject).toContain('Admin logged in');
+    expect(sentEmails[1]?.subject).toContain('Admin logged out');
+  });
+
+  it('sends nothing while the admin has switched the alerts off', async () => {
+    settings.authEmailAlertsEnabled = false;
+
+    await service.recordLogin('emp-1', 'devops@company.com', 'EMPLOYEE');
+    await service.recordLogout('emp-1', 'devops@company.com', 'EMPLOYEE');
+    await service.recordUninstall('emp-1');
+
+    expect(sentEmails).toHaveLength(0);
+    // The audit trail is independent of the email switch.
+    expect(auditLogs.some((l) => l.action === 'AUTH_LOGOUT')).toBe(true);
+    expect(auditLogs.some((l) => l.action === 'EXTENSION_UNINSTALLED')).toBe(true);
+  });
+
+  it('never fails a login when the settings read explodes', async () => {
+    const failingRepo = {
+      ...({
+        async getAppSettings() {
+          throw new Error('db down');
+        },
+      } as Partial<SessionRepository>),
+    } as SessionRepository;
+
+    const isolated = new SessionService(failingRepo, {
+      async record() {},
+    } as AuditLogRepository, {
+      async sendAdminAlert(payload) {
+        sentEmails.push(payload);
+      },
+    });
+
+    await expect(
+      isolated.recordLogin('emp-1', 'devops@company.com', 'EMPLOYEE'),
+    ).resolves.toBeUndefined();
+    expect(sentEmails).toHaveLength(0);
+  });
+
+  it('updates settings partially and logs audit event', async () => {
+    const updated = await service.updateSettings('admin-1', {
+      allowEmployeeLogout: true,
+    });
     expect(updated.allowEmployeeLogout).toBe(true);
+    expect(updated.authEmailAlertsEnabled).toBe(true);
     expect(auditLogs.some((l) => l.action === 'APP_SETTINGS_UPDATED')).toBe(true);
+
+    const toggled = await service.updateSettings('admin-1', {
+      authEmailAlertsEnabled: false,
+    });
+    expect(toggled.authEmailAlertsEnabled).toBe(false);
+    expect(toggled.allowEmployeeLogout).toBe(true);
   });
 });

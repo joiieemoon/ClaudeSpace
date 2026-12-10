@@ -26,6 +26,7 @@ import {
   type UserRecord,
   type UserRepository,
 } from '../repositories/userRepository.js';
+import { sessionService, type AuthEventNotifier } from './sessionService.js';
 
 function toUserSummary(user: UserRecord): UserSummary {
   return {
@@ -52,6 +53,7 @@ export class AuthService {
   constructor(
     private readonly users: UserRepository = prismaUserRepository,
     private readonly auditLogs: AuditLogRepository = prismaAuditLogRepository,
+    private readonly notifier: AuthEventNotifier = sessionService,
   ) {}
 
   async login(input: LoginRequest): Promise<LoginResponse> {
@@ -71,6 +73,13 @@ export class AuthService {
       targetType: 'User',
       targetId: user.id,
     });
+
+    // A failed notification must never block a valid sign-in.
+    try {
+      await this.notifier.recordLogin(user.id, user.email, user.role);
+    } catch (err) {
+      console.error('[LoginNotificationError]', err);
+    }
 
     return {
       user: toUserSummary(user),

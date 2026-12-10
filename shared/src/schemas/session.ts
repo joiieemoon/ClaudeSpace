@@ -29,10 +29,22 @@ export type UserSessionSummary = z.infer<typeof UserSessionSummarySchema>;
 
 export const AppSettingsSchema = z.object({
   allowEmployeeLogout: z.boolean(),
+  /** Master switch for the login/logout notification emails sent to admins. */
+  authEmailAlertsEnabled: z.boolean(),
 });
 export type AppSettings = z.infer<typeof AppSettingsSchema>;
 
-export const UpdateAppSettingsRequestSchema = z.object({
-  allowEmployeeLogout: z.boolean(),
-});
-export type UpdateAppSettingsRequest = z.infer<typeof UpdateAppSettingsRequestSchema>;
+export const UpdateAppSettingsRequestSchema = z
+  .object({
+    allowEmployeeLogout: z.boolean().optional(),
+    authEmailAlertsEnabled: z.boolean().optional(),
+  })
+  .refine(
+    (value) =>
+      value.allowEmployeeLogout !== undefined ||
+      value.authEmailAlertsEnabled !== undefined,
+    { message: 'Provide at least one setting to update' },
+  );
+export type UpdateAppSettingsRequest = z.infer<
+  typeof UpdateAppSettingsRequestSchema
+>;

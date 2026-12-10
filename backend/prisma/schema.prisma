@@ -30,9 +30,10 @@ model User {
 }
 
 model AppSettings {
-  id                  String   @id @default("default")
-  allowEmployeeLogout Boolean  @default(false)
-  updatedAt           DateTime @updatedAt
+  id                     String   @id @default("default")
+  allowEmployeeLogout    Boolean  @default(false)
+  authEmailAlertsEnabled Boolean  @default(true)
+  updatedAt              DateTime @updatedAt
 }
 
 model UserSession {

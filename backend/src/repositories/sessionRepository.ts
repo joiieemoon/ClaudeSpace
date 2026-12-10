@@ -25,8 +25,13 @@ export interface SessionRepository {
   findStaleEmployeeSessions(cutoff: Date): Promise<StaleSessionRecord[]>;
   markOfflineAndAlerted(sessionId: string): Promise<void>;
   getAppSettings(): Promise<AppSettings>;
-  updateAppSettings(allowEmployeeLogout: boolean): Promise<AppSettings>;
+  updateAppSettings(input: UpdateAppSettingsInput): Promise<AppSettings>;
   listAdminEmails(): Promise<string[]>;
+}
+
+export interface UpdateAppSettingsInput {
+  allowEmployeeLogout?: boolean;
+  authEmailAlertsEnabled?: boolean;
 }
 
 export const prismaSessionRepository: SessionRepository = {
@@ -140,18 +145,33 @@ export const prismaSessionRepository: SessionRepository = {
     const row = await prisma.appSettings.upsert({
       where: { id: 'default' },
       update: {},
-      create: { id: 'default', allowEmployeeLogout: false },
+      create: {
+        id: 'default',
+        allowEmployeeLogout: false,
+        authEmailAlertsEnabled: true,
+      },
     });
-    return { allowEmployeeLogout: row.allowEmployeeLogout };
+    return {
+      allowEmployeeLogout: row.allowEmployeeLogout,
+      authEmailAlertsEnabled: row.authEmailAlertsEnabled,
+    };
   },
 
-  async updateAppSettings(allowEmployeeLogout) {
+  async updateAppSettings(input) {
     const row = await prisma.appSettings.upsert({
       where: { id: 'default' },
-      update: { allowEmployeeLogout },
-      create: { id: 'default', allowEmployeeLogout },
+      update: input,
+      create: {
+        id: 'default',
+        allowEmployeeLogout: false,
+        authEmailAlertsEnabled: true,
+        ...input,
+      },
     });
-    return { allowEmployeeLogout: row.allowEmployeeLogout };
+    return {
+      allowEmployeeLogout: row.allowEmployeeLogout,
+      authEmailAlertsEnabled: row.authEmailAlertsEnabled,
+    };
   },
 
   async listAdminEmails() {

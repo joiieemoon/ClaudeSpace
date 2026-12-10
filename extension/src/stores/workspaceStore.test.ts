@@ -75,8 +75,7 @@ describe('useWorkspaceStore', () => {
     expect(state.activeProjectId).toBe('p-live');
   });
 
-  it('does not overwrite valid fetched workspace with stale storage preference on hydrate', async () => {
-    const storage = await import('../services/storage');
+  it('does not overwrite valid fetched workspace with stale storage preference on hydrate', async () => {    const storage = await import('../services/storage');
     vi.spyOn(storage, 'loadPreferences').mockResolvedValue({
       activeWorkspaceId: 'stale-ws-from-previous-user',
       activeProjectId: 'stale-proj',
@@ -109,5 +108,37 @@ describe('useWorkspaceStore', () => {
     const state = useWorkspaceStore.getState();
     expect(state.activeWorkspaceId).toBe('ws-devops');
     expect(state.activeProjectId).toBe('p-devorbit');
+  });
+
+  it('toggles login/logout email alerts through the settings endpoint', async () => {
+    const spy = vi
+      .spyOn(apiClient, 'apiRequestViaBackground')
+      .mockResolvedValue({
+        ok: true,
+        data: { allowEmployeeLogout: false, authEmailAlertsEnabled: false },
+      });
+
+    const ok = await useWorkspaceStore.getState().toggleAuthEmailAlerts(false);
+
+    expect(ok).toBe(true);
+    expect(useWorkspaceStore.getState().authEmailAlertsEnabled).toBe(false);
+    expect(spy).toHaveBeenCalledWith({
+      path: '/api/settings',
+      method: 'PATCH',
+      body: { authEmailAlertsEnabled: false },
+    });
+  });
+
+  it('keeps the state untouched when the settings update fails', async () => {
+    useWorkspaceStore.setState({ authEmailAlertsEnabled: true });
+    vi.spyOn(apiClient, 'apiRequestViaBackground').mockResolvedValue({
+      ok: false,
+      error: 'Forbidden',
+    });
+
+    const ok = await useWorkspaceStore.getState().toggleAuthEmailAlerts(false);
+
+    expect(ok).toBe(false);
+    expect(useWorkspaceStore.getState().authEmailAlertsEnabled).toBe(true);
   });
 });
