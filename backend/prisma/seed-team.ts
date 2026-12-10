@@ -4,11 +4,8 @@ import { PrismaClient, Role } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
-// Real accounts. Passwords are read from SEED_* env vars when provided,
-// otherwise these defaults are used. The team shares one simple password so
-// handing over access is easy; change it here (or via the env vars) any time.
-const TEAM_PASSWORD = process.env.SEED_PASSWORD ?? 'Moon@2026';
-
+// Real accounts. Each person gets their own simple password, read from a
+// SEED_* env var when provided; these defaults are what the team receives.
 interface SeedUser {
   email: string;
   name: string;
@@ -21,25 +18,25 @@ const USERS: SeedUser[] = [
     email: 'shubham@moontechnolabs.com',
     name: 'Shubham',
     role: Role.ADMIN,
-    password: TEAM_PASSWORD,
+    password: process.env.SEED_PASSWORD_SHUBHAM ?? 'shubham123',
   },
   {
     email: 'yash.p@moontechnolabs.com',
     name: 'Yash P',
     role: Role.EMPLOYEE,
-    password: TEAM_PASSWORD,
+    password: process.env.SEED_PASSWORD_YASH ?? 'yash123',
   },
   {
     email: 'akshay@moontechnolabs.com',
     name: 'Akshay',
     role: Role.EMPLOYEE,
-    password: TEAM_PASSWORD,
+    password: process.env.SEED_PASSWORD_AKSHAY ?? 'akshay123',
   },
   {
     email: 'jainil@moontechnolabs.com',
     name: 'Jainil',
     role: Role.EMPLOYEE,
-    password: TEAM_PASSWORD,
+    password: process.env.SEED_PASSWORD_JAINIL ?? 'jainil123',
   },
 ];
 
