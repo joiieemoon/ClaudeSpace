@@ -18,25 +18,25 @@ const USERS: SeedUser[] = [
     email: 'shubham@moontechnolabs.com',
     name: 'Shubham',
     role: Role.ADMIN,
-    password: process.env.SEED_PASSWORD_SHUBHAM ?? 'shubham123',
+    password: process.env.SEED_PASSWORD_SHUBHAM ?? 'Otter-Brick-9042',
   },
   {
     email: 'yash.p@moontechnolabs.com',
     name: 'Yash P',
     role: Role.EMPLOYEE,
-    password: process.env.SEED_PASSWORD_YASH ?? 'yash123',
+    password: process.env.SEED_PASSWORD_YASH ?? 'Violet-Crane-5370',
   },
   {
     email: 'akshay@moontechnolabs.com',
     name: 'Akshay',
     role: Role.EMPLOYEE,
-    password: process.env.SEED_PASSWORD_AKSHAY ?? 'akshay123',
+    password: process.env.SEED_PASSWORD_AKSHAY ?? 'Pilot-Mango-2836',
   },
   {
     email: 'jainil@moontechnolabs.com',
     name: 'Jainil',
     role: Role.EMPLOYEE,
-    password: process.env.SEED_PASSWORD_JAINIL ?? 'jainil123',
+    password: process.env.SEED_PASSWORD_JAINIL ?? 'Cedar-Frost-7149',
   },
 ];
 
