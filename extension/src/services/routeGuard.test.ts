@@ -120,4 +120,61 @@ describe('isRouteAllowedForUser', () => {
     expect(mismatch.isClaudeAccountMismatch).toBe(true);
     expect(mismatch.redirectUrl).toBeNull();
   });
+
+  it('blocks EMPLOYEE on the bare new-chat route and points at their project', () => {
+    for (const url of ['https://claude.ai/new', 'https://claude.ai/new/', 'https://claude.ai/new?ref=sidebar']) {
+      const res = isRouteAllowedForUser(url, 'EMPLOYEE', [DEVORBIT_PROJECT]);
+      expect(res.allowed).toBe(false);
+      expect(res.blockKind).toBe('new-chat');
+      expect(res.redirectUrl).toBe(DEVORBIT_PROJECT.claudeProjectUrl);
+      expect(res.redirectProjectId).toBe(DEVORBIT_PROJECT.id);
+    }
+  });
+
+  it('keeps ADMIN unrestricted on the new-chat route', () => {
+    expect(
+      isRouteAllowedForUser('https://claude.ai/new', 'ADMIN', [DEVORBIT_PROJECT]).allowed,
+    ).toBe(true);
+  });
+
+  it('allows a project-scoped new chat addressed by id or slug', () => {
+    const byId = isRouteAllowedForUser(
+      'https://claude.ai/new?project=01a0af17-b929-753f-a837-7112e5e1bac1',
+      'EMPLOYEE',
+      [DEVORBIT_PROJECT],
+    );
+    expect(byId.allowed).toBe(true);
+
+    const bySlug = isRouteAllowedForUser(
+      'https://claude.ai/new?project=devorbit',
+      'EMPLOYEE',
+      [DEVORBIT_PROJECT],
+    );
+    expect(bySlug.allowed).toBe(true);
+
+    const byName = isRouteAllowedForUser(
+      'https://claude.ai/new?project=R%26D%20project',
+      'EMPLOYEE',
+      [RND_PROJECT],
+    );
+    expect(byName.allowed).toBe(true);
+  });
+
+  it('blocks a new chat scoped to someone else’s project', () => {
+    const res = isRouteAllowedForUser(
+      'https://claude.ai/new?project=01a20716-2a18-733b-9291-d6b9e7d78c29',
+      'EMPLOYEE',
+      [DEVORBIT_PROJECT],
+    );
+    expect(res.allowed).toBe(false);
+    expect(res.blockKind).toBe('project');
+    expect(res.redirectUrl).toBe(DEVORBIT_PROJECT.claudeProjectUrl);
+  });
+
+  it('never offers a new-chat URL as the destination', () => {
+    const res = isRouteAllowedForUser('https://claude.ai/new', 'EMPLOYEE', []);
+    expect(res.allowed).toBe(false);
+    expect(res.blockKind).toBe('new-chat');
+    expect(res.redirectUrl).toBeNull();
+  });
 });

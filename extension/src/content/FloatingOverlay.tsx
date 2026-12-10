@@ -99,6 +99,22 @@ export function FloatingOverlay({ currentUrl }: FloatingOverlayProps) {
       : { allowed: true, redirectUrl: null };
 
   if (user && !routeAccess.allowed) {
+    const blockedTitle = routeAccess.isClaudeAccountMismatch
+      ? 'Wrong Claude account in this browser'
+      : routeAccess.blockKind === 'new-chat'
+        ? 'Start chats inside your project'
+        : "You don't have access to this project";
+
+    const redirectProjectName =
+      projects.find((p) => p.id === routeAccess.redirectProjectId)?.name ??
+      activeProject?.name ??
+      null;
+
+    const redirectLabel =
+      routeAccess.blockKind === 'new-chat'
+        ? 'Open my project'
+        : 'Go to your workspace';
+
     return (
       <div
         className={theme === 'dark' ? 'cw-dark' : ''}
@@ -118,11 +134,7 @@ export function FloatingOverlay({ currentUrl }: FloatingOverlayProps) {
           <div className="w-12 h-12 rounded-2xl bg-[var(--cw-accent-soft)] text-[var(--cw-accent)] flex items-center justify-center">
             <Lock size={22} />
           </div>
-          <h2 className="text-base font-semibold">
-            {routeAccess.isClaudeAccountMismatch
-              ? 'Wrong Claude account in this browser'
-              : "You don't have access to this project"}
-          </h2>
+          <h2 className="text-base font-semibold">{blockedTitle}</h2>
           <p className="text-xs text-[var(--cw-text-muted)] leading-relaxed">
             {routeAccess.reason ?? 'This route is outside your assigned workspace.'}
           </p>
@@ -132,8 +144,8 @@ export function FloatingOverlay({ currentUrl }: FloatingOverlayProps) {
               className="w-full py-2.5 px-4 rounded-xl bg-[var(--cw-accent)] hover:bg-[var(--cw-accent-hover)] text-white text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors"
             >
               <ExternalLink size={14} />
-              Go to your workspace
-              {activeProject?.name ? ` (${activeProject.name})` : ''}
+              {redirectLabel}
+              {redirectProjectName ? ` (${redirectProjectName})` : ''}
             </a>
           )}
           {(user.role === 'ADMIN' || allowEmployeeLogout) && (
