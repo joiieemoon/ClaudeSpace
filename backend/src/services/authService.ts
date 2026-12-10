@@ -67,7 +67,7 @@ export class AuthService {
       throw new UnauthorizedError('Invalid email or password');
     }
 
-    await this.auditLogs.record({
+    const loginEvent = await this.auditLogs.record({
       actorId: user.id,
       action: 'AUTH_LOGIN',
       targetType: 'User',
@@ -76,7 +76,12 @@ export class AuthService {
 
     // A failed notification must never block a valid sign-in.
     try {
-      await this.notifier.recordLogin(user.id, user.email, user.role);
+      await this.notifier.recordLogin(
+        user.id,
+        user.email,
+        user.role,
+        loginEvent.id,
+      );
     } catch (err) {
       console.error('[LoginNotificationError]', err);
     }

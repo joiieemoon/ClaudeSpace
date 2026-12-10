@@ -16,13 +16,27 @@ import {
 
 /** What the auth flow needs from the session service. */
 export interface AuthEventNotifier {
-  recordLogin(userId: string, userEmail: string, role: Role): Promise<void>;
+  recordLogin(
+    userId: string,
+    userEmail: string,
+    role: Role,
+    auditEventId?: string,
+  ): Promise<void>;
 }
 
 const ROLE_LABEL: Record<Role, string> = {
   ADMIN: 'Admin',
   EMPLOYEE: 'Employee',
 };
+
+/**
+ * One sign-in or sign-out can reach the API more than once (a second click, a
+ * popup and the on-page overlay firing together, a retried request while the
+ * alert email is still being sent). Any repeat of the same event for the same
+ * user inside this window is treated as the same action, so admins get one
+ * email instead of a burst.
+ */
+const AUTH_ALERT_WINDOW_MS = 10_000;
 
 export class SessionService implements AuthEventNotifier {
   constructor(
@@ -63,11 +77,42 @@ export class SessionService implements AuthEventNotifier {
     }
   }
 
+  /**
+   * True only for the first request of a burst. The audit row for this request
+   * has already been written, so comparing it with the oldest row in the window
+   * tells us whether an alert was already sent by a sibling request. A read
+   * failure counts as "first" so a broken audit query never silences alerts.
+   */
+  private async isFirstAuthEvent(
+    userId: string,
+    action: string,
+    auditEventId?: string,
+  ): Promise<boolean> {
+    if (!auditEventId) return true;
+    try {
+      const since = new Date(Date.now() - AUTH_ALERT_WINDOW_MS);
+      const earliest = await this.auditLogs.findEarliestEventId(
+        userId,
+        action,
+        since,
+      );
+      return earliest === null || earliest === auditEventId;
+    } catch (err) {
+      console.error('[AuthAlertDedupeError]', err);
+      return true;
+    }
+  }
+
   async recordLogin(
     userId: string,
     userEmail: string,
     role: Role,
+    auditEventId?: string,
   ): Promise<void> {
+    if (!(await this.isFirstAuthEvent(userId, 'AUTH_LOGIN', auditEventId))) {
+      return;
+    }
+
     await this.notifyAdmins(
       `[Claude Workspace] ${ROLE_LABEL[role]} logged in: ${userEmail}`,
       `${
@@ -83,13 +128,17 @@ export class SessionService implements AuthEventNotifier {
     deviceId?: string,
   ): Promise<void> {
     await this.sessions.markLoggedOut(userId, deviceId);
-    await this.auditLogs.record({
+    const event = await this.auditLogs.record({
       actorId: userId,
       action: 'AUTH_LOGOUT',
       targetType: 'User',
       targetId: userId,
       metadata: { role, ...(deviceId ? { deviceId } : {}) },
     });
+
+    if (!(await this.isFirstAuthEvent(userId, 'AUTH_LOGOUT', event.id))) {
+      return;
+    }
 
     await this.notifyAdmins(
       `[Claude Workspace] ${ROLE_LABEL[role]} logged out: ${userEmail}`,
@@ -103,12 +152,16 @@ export class SessionService implements AuthEventNotifier {
 
   async recordUninstall(userId: string): Promise<void> {
     await this.sessions.markLoggedOut(userId);
-    await this.auditLogs.record({
+    const event = await this.auditLogs.record({
       actorId: userId,
       action: 'EXTENSION_UNINSTALLED',
       targetType: 'User',
       targetId: userId,
     });
+
+    if (!(await this.isFirstAuthEvent(userId, 'EXTENSION_UNINSTALLED', event.id))) {
+      return;
+    }
 
     await this.notifyAdmins(
       `[Claude Workspace] Extension uninstalled by user ${userId}`,

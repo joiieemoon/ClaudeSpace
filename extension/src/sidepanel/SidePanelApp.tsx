@@ -36,7 +36,7 @@ export function SidePanelApp() {
     toggleFocusMode,
   } = useWorkspaceStore();
 
-  const { user, isHydrated, hydrateAuth, logout } = useAuthStore();
+  const { user, isHydrated, hydrateAuth, isLoading, logout } = useAuthStore();
 
   useEffect(() => {
     void hydrate();
@@ -83,9 +83,10 @@ export function SidePanelApp() {
                 <button
                   type="button"
                   onClick={() => void logout()}
-                  title="Sign out"
+                  disabled={isLoading}
+                  title={isLoading ? 'Signing out…' : 'Sign out'}
                   aria-label="Sign out"
-                  className="p-1.5 rounded-lg border border-[var(--cw-border)] bg-[var(--cw-surface)] hover:bg-[var(--cw-surface-muted)] text-[var(--cw-text-muted)] cursor-pointer"
+                  className="p-1.5 rounded-lg border border-[var(--cw-border)] bg-[var(--cw-surface)] hover:bg-[var(--cw-surface-muted)] text-[var(--cw-text-muted)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <LogOut size={13} />
                 </button>

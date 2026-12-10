@@ -31,7 +31,7 @@ export function PopupApp() {
     toggleTheme,
   } = useWorkspaceStore();
 
-  const { user, isHydrated, hydrateAuth, logout } = useAuthStore();
+  const { user, isHydrated, hydrateAuth, isLoading, logout } = useAuthStore();
   const [statusError, setStatusError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -126,9 +126,10 @@ export function PopupApp() {
                     <button
                       type="button"
                       onClick={() => void logout()}
-                      title="Sign out"
+                      disabled={isLoading}
+                      title={isLoading ? 'Signing out…' : 'Sign out'}
                       aria-label="Sign out"
-                      className="p-1 rounded-md hover:bg-[var(--cw-surface-muted)] text-[var(--cw-text-muted)] cursor-pointer"
+                      className="p-1 rounded-md hover:bg-[var(--cw-surface-muted)] text-[var(--cw-text-muted)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <LogOut size={13} />
                     </button>

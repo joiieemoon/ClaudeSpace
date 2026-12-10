@@ -74,6 +74,10 @@ describe('AuthService', () => {
     const auditRepo: AuditLogRepository = {
       async record(input) {
         recordedLogs.push(input);
+        return { id: `log-${recordedLogs.length}` };
+      },
+      async findEarliestEventId() {
+        return null;
       },
     };
 
@@ -125,6 +129,10 @@ describe('AuthService', () => {
     const resilient = new AuthService(userRepo, {
       async record(input) {
         recordedLogs.push(input);
+        return { id: `log-${recordedLogs.length}` };
+      },
+      async findEarliestEventId() {
+        return null;
       },
     }, {
       async recordLogin() {

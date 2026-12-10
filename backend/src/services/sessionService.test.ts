@@ -16,6 +16,7 @@ describe('SessionService', () => {
   let loggedOutUsers: string[];
   let settings: AppSettings;
   let auditLogs: AuditLogInput[];
+  let authEvents: Array<{ id: string; actorId: string; action: string }>;
   let sentEmails: EmailAlertPayload[];
   let service: SessionService;
 
@@ -26,6 +27,7 @@ describe('SessionService', () => {
     loggedOutUsers = [];
     settings = { allowEmployeeLogout: false, authEmailAlertsEnabled: true };
     auditLogs = [];
+    authEvents = [];
     sentEmails = [];
 
     const sessionRepo: SessionRepository = {
@@ -58,7 +60,16 @@ describe('SessionService', () => {
 
     const auditRepo: AuditLogRepository = {
       async record(input) {
+        const id = `log-${auditLogs.length + 1}`;
         auditLogs.push(input);
+        authEvents.push({ id, actorId: input.actorId, action: input.action });
+        return { id };
+      },
+      async findEarliestEventId(actorId, action) {
+        const first = authEvents.find(
+          (e) => e.actorId === actorId && e.action === action,
+        );
+        return first?.id ?? null;
       },
     };
 
@@ -113,6 +124,27 @@ describe('SessionService', () => {
     expect(auditLogs.some((l) => l.action === 'EXTENSION_UNINSTALLED')).toBe(true);
   });
 
+  it('sends one alert when the same logout request arrives more than once', async () => {
+    await service.recordLogout('emp-1', 'devops@company.com', 'EMPLOYEE', 'dev-1');
+    await service.recordLogout('emp-1', 'devops@company.com', 'EMPLOYEE', 'dev-1');
+    await service.recordLogout('emp-1', 'devops@company.com', 'EMPLOYEE', 'dev-1');
+
+    expect(sentEmails).toHaveLength(1);
+    // Every call is still audited, only the email is collapsed.
+    expect(auditLogs.filter((l) => l.action === 'AUTH_LOGOUT')).toHaveLength(3);
+  });
+
+  it('sends one alert when the same sign-in request arrives more than once', async () => {
+    // Two requests for one click, each with its own audit row.
+    authEvents.push({ id: 'login-1', actorId: 'emp-1', action: 'AUTH_LOGIN' });
+    authEvents.push({ id: 'login-2', actorId: 'emp-1', action: 'AUTH_LOGIN' });
+
+    await service.recordLogin('emp-1', 'devops@company.com', 'EMPLOYEE', 'login-1');
+    await service.recordLogin('emp-1', 'devops@company.com', 'EMPLOYEE', 'login-2');
+
+    expect(sentEmails).toHaveLength(1);
+  });
+
   it('never fails a login when the settings read explodes', async () => {
     const failingRepo = {
       ...({
@@ -123,7 +155,12 @@ describe('SessionService', () => {
     } as SessionRepository;
 
     const isolated = new SessionService(failingRepo, {
-      async record() {},
+      async record() {
+        return { id: 'log-x' };
+      },
+      async findEarliestEventId() {
+        return null;
+      },
     } as AuditLogRepository, {
       async sendAdminAlert(payload) {
         sentEmails.push(payload);

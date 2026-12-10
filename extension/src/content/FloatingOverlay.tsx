@@ -51,7 +51,7 @@ export function FloatingOverlay({ currentUrl }: FloatingOverlayProps) {
     togglePinChat,
   } = useWorkspaceStore();
 
-  const { user, hydrateAuth, logout } = useAuthStore();
+  const { user, hydrateAuth, isLoading, logout } = useAuthStore();
   const [panelError, setPanelError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -152,9 +152,10 @@ export function FloatingOverlay({ currentUrl }: FloatingOverlayProps) {
             <button
               type="button"
               onClick={() => void logout()}
-              className="w-full py-2 px-4 rounded-xl border border-[var(--cw-border)] hover:bg-[var(--cw-surface-muted)] text-xs font-medium cursor-pointer transition-colors"
+              disabled={isLoading}
+              className="w-full py-2 px-4 rounded-xl border border-[var(--cw-border)] hover:bg-[var(--cw-surface-muted)] text-xs font-medium cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Sign out
+              {isLoading ? 'Signing out…' : 'Sign out'}
             </button>
           )}
         </div>
@@ -283,8 +284,9 @@ export function FloatingOverlay({ currentUrl }: FloatingOverlayProps) {
                 <button
                   type="button"
                   onClick={() => void logout()}
-                  title="Sign out"
-                  className="p-1.5 rounded-lg hover:bg-[var(--cw-surface-muted)] text-[var(--cw-text-muted)] transition-colors cursor-pointer"
+                  disabled={isLoading}
+                  title={isLoading ? 'Signing out…' : 'Sign out'}
+                  className="p-1.5 rounded-lg hover:bg-[var(--cw-surface-muted)] text-[var(--cw-text-muted)] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <LogOut size={13} />
                 </button>

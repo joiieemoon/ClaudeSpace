@@ -93,17 +93,38 @@ async function handleLogin(
 
 async function handleLogout(): Promise<RuntimeResponse> {
   const session = await loadAuthSession();
-  if (session) {
-    const deviceId = await getOrCreateDeviceId();
-    await handleApiRequest({
-      path: '/api/auth/logout',
-      method: 'POST',
-      body: { deviceId },
-    }).catch(() => {});
+  if (!session) {
+    return { ok: true };
   }
+
+  const deviceId = await getOrCreateDeviceId();
+
+  // Clear the stored session *before* the network call. The logout request now
+  // waits on the alert email (~1.5s), and any extra click during that window
+  // used to find the old session still there and fire a second logout.
   await clearAuthSession();
   await syncUninstallUrl(null);
+
+  await handleApiRequest(
+    { path: '/api/auth/logout', method: 'POST', body: { deviceId } },
+    session,
+    false,
+  ).catch(() => {});
+
   return { ok: true };
+}
+
+// Several UI surfaces (overlay, popup, side panel) can request a logout at the
+// same time; they must share one request so only one alert email is sent.
+let logoutInFlight: Promise<RuntimeResponse> | null = null;
+
+function requestLogout(): Promise<RuntimeResponse> {
+  if (!logoutInFlight) {
+    logoutInFlight = handleLogout().finally(() => {
+      logoutInFlight = null;
+    });
+  }
+  return logoutInFlight;
 }
 
 async function refreshSession(
@@ -139,12 +160,16 @@ async function refreshSession(
   }
 }
 
-async function handleApiRequest(payload: {
-  path: string;
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
-  body?: unknown;
-}): Promise<RuntimeResponse<unknown>> {
-  let session = await loadAuthSession();
+async function handleApiRequest(
+  payload: {
+    path: string;
+    method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+    body?: unknown;
+  },
+  storedSession?: StoredAuthSession,
+  allowRefresh = true,
+): Promise<RuntimeResponse<unknown>> {
+  let session = storedSession ?? (await loadAuthSession());
   if (!session) {
     return { ok: false, status: 401, error: 'Not authenticated' };
   }
@@ -161,7 +186,7 @@ async function handleApiRequest(payload: {
     });
 
   let res = await doFetch(session.tokens.accessToken);
-  if (res.status === 401) {
+  if (res.status === 401 && allowRefresh) {
     const refreshed = await refreshSession(session);
     if (!refreshed) {
       return { ok: false, status: 401, error: 'Session expired. Please sign in again.' };
@@ -246,7 +271,7 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (message.type === 'AUTH_LOGOUT') {
-      handleLogout()
+      requestLogout()
         .then(sendResponse)
         .catch(() => sendResponse({ ok: false, error: 'Failed to clear session' }));
       return true;

@@ -19,6 +19,13 @@ export interface AuthState {
   clearError: () => void;
 }
 
+/**
+ * A fast double-click (or Enter followed by a click) used to fire two login
+ * requests, and each one produced its own "signed in" alert email. Both callers
+ * now share the first request.
+ */
+let loginInFlight: Promise<boolean> | null = null;
+
 export const useAuthStore = create<AuthState>((set) => ({
   isHydrated: false,
   isLoading: false,
@@ -36,48 +43,56 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   login: async (email, password, apiBaseUrl) => {
-    const parsed = LoginRequestSchema.safeParse({ email, password });
-    if (!parsed.success) {
-      const firstIssue = parsed.error.issues[0]?.message ?? 'Invalid credentials';
-      set({ error: firstIssue });
-      return false;
-    }
+    if (loginInFlight) return loginInFlight;
 
-    set({ isLoading: true, error: null });
-    try {
-      const response = await loginViaBackground({
-        ...parsed.data,
-        ...(apiBaseUrl ? { apiBaseUrl } : {}),
-      });
-
-      if (!response.ok || !response.data?.user) {
-        set({
-          isLoading: false,
-          error: response.ok ? 'Login failed' : response.error,
-        });
+    loginInFlight = (async () => {
+      const parsed = LoginRequestSchema.safeParse({ email, password });
+      if (!parsed.success) {
+        const firstIssue = parsed.error.issues[0]?.message ?? 'Invalid credentials';
+        set({ error: firstIssue });
         return false;
       }
 
-      set({
-        isLoading: false,
-        user: response.data.user,
-        apiBaseUrl: apiBaseUrl?.trim() || DEFAULT_API_BASE_URL,
-        error: null,
-      });
-      return true;
-    } catch (err: unknown) {
-      const isInvalidated =
-        (typeof chrome !== 'undefined' && !chrome.runtime?.id) ||
-        (err instanceof Error &&
-          err.message.toLowerCase().includes('context invalidated'));
-      set({
-        isLoading: false,
-        error: isInvalidated
-          ? 'Extension was reloaded — please refresh this page (F5) and sign in again.'
-          : 'Unable to reach extension background worker',
-      });
-      return false;
-    }
+      set({ isLoading: true, error: null });
+      try {
+        const response = await loginViaBackground({
+          ...parsed.data,
+          ...(apiBaseUrl ? { apiBaseUrl } : {}),
+        });
+
+        if (!response.ok || !response.data?.user) {
+          set({
+            isLoading: false,
+            error: response.ok ? 'Login failed' : response.error,
+          });
+          return false;
+        }
+
+        set({
+          isLoading: false,
+          user: response.data.user,
+          apiBaseUrl: apiBaseUrl?.trim() || DEFAULT_API_BASE_URL,
+          error: null,
+        });
+        return true;
+      } catch (err: unknown) {
+        const isInvalidated =
+          (typeof chrome !== 'undefined' && !chrome.runtime?.id) ||
+          (err instanceof Error &&
+            err.message.toLowerCase().includes('context invalidated'));
+        set({
+          isLoading: false,
+          error: isInvalidated
+            ? 'Extension was reloaded — please refresh this page (F5) and sign in again.'
+            : 'Unable to reach extension background worker',
+        });
+        return false;
+      }
+    })().finally(() => {
+      loginInFlight = null;
+    });
+
+    return loginInFlight;
   },
 
   logout: async () => {

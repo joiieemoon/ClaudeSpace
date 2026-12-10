@@ -161,6 +161,10 @@ describe('WorkspaceService', () => {
     const auditRepo: AuditLogRepository = {
       async record(input) {
         auditLogs.push(input);
+        return { id: `log-${auditLogs.length}` };
+      },
+      async findEarliestEventId() {
+        return null;
       },
     };
 
