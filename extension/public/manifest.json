@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Claude Workspace Manager",
-  "version": "0.1.0",
+  "version": "1.0.3",
   "description": "Organize Claude conversations into workspaces and projects with role-based access control.",
   "permissions": [
     "storage",
