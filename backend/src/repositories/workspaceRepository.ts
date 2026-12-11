@@ -35,6 +35,8 @@ export interface WorkspaceRepository {
     assignedById: string,
   ): Promise<ProjectAssignmentSummary>;
   unassignUserFromProject(projectId: string, userId: string): Promise<boolean>;
+  deleteWorkspace(id: string): Promise<boolean>;
+  deleteProject(id: string): Promise<boolean>;
 }
 
 function mapProject(p: {
@@ -207,6 +209,16 @@ export const prismaWorkspaceRepository: WorkspaceRepository = {
     const result = await prisma.projectAssignment.deleteMany({
       where: { projectId, userId },
     });
+    return result.count > 0;
+  },
+
+  async deleteWorkspace(id) {
+    const result = await prisma.workspace.deleteMany({ where: { id } });
+    return result.count > 0;
+  },
+
+  async deleteProject(id) {
+    const result = await prisma.project.deleteMany({ where: { id } });
     return result.count > 0;
   },
 };

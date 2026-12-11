@@ -102,6 +102,46 @@ export class WorkspaceService {
     return created;
   }
 
+  async deleteWorkspace(actorId: string, workspaceId: string): Promise<void> {
+    const workspace = await this.workspaces.findWorkspaceById(workspaceId);
+    if (!workspace) {
+      throw new NotFoundError('Workspace not found');
+    }
+
+    const deleted = await this.workspaces.deleteWorkspace(workspaceId);
+    if (!deleted) {
+      throw new NotFoundError('Workspace not found');
+    }
+
+    await this.auditLogs.record({
+      actorId,
+      action: 'WORKSPACE_DELETED',
+      targetType: 'Workspace',
+      targetId: workspaceId,
+      metadata: { name: workspace.name },
+    });
+  }
+
+  async deleteProject(actorId: string, projectId: string): Promise<void> {
+    const project = await this.workspaces.findProjectById(projectId);
+    if (!project) {
+      throw new NotFoundError('Project not found');
+    }
+
+    const deleted = await this.workspaces.deleteProject(projectId);
+    if (!deleted) {
+      throw new NotFoundError('Project not found');
+    }
+
+    await this.auditLogs.record({
+      actorId,
+      action: 'PROJECT_DELETED',
+      targetType: 'Project',
+      targetId: projectId,
+      metadata: { workspaceId: project.workspaceId, name: project.name },
+    });
+  }
+
   async listUsers(): Promise<AdminUser[]> {
     return this.users.listAllUsers();
   }

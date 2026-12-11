@@ -12,6 +12,9 @@ import {
 import type { AdminUser, Role, SessionStatus } from '@claude-workspace/shared';
 import { useWorkspaceStore } from '../stores/workspaceStore';
 
+// getState() for post-async error text (not from render closures)
+const getWorkspaceStore = useWorkspaceStore.getState;
+
 function getStatusBadge(status?: SessionStatus): {
   label: string;
   dotClass: string;
@@ -45,6 +48,8 @@ export function AdminPanel() {
     assignmentsByProject,
     createWorkspace,
     createProject,
+    deleteWorkspace,
+    deleteProject,
     fetchAdminUsers,
     fetchSessions,
     toggleAllowEmployeeLogout,
@@ -89,7 +94,11 @@ export function AdminPanel() {
     }
   }, [activeProjectId, fetchProjectAssignments]);
 
+  const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
   const activeProject = projects.find((p) => p.id === activeProjectId);
+  const projectsInActiveWorkspace = projects.filter(
+    (p) => p.workspaceId === activeWorkspaceId,
+  );
   const currentAssignments = activeProjectId
     ? (assignmentsByProject[activeProjectId] ?? [])
     : [];
@@ -105,6 +114,39 @@ export function AdminPanel() {
     const ok = await createWorkspace({ name: wsName.trim(), icon: 'folder' });
     setSubmitting(false);
     if (ok) setWsName('');
+  };
+
+  const handleDeleteProject = async (): Promise<void> => {
+    if (!activeProjectId || !activeProject) return;
+    const confirmed = window.confirm(
+      `Delete project "${activeProject.name}"? This removes all employee assignments and saved chats for this project. This cannot be undone.`,
+    );
+    if (!confirmed) return;
+    setSubmitting(true);
+    const ok = await deleteProject(activeProjectId);
+    setSubmitting(false);
+    if (!ok) {
+      const message =
+        getWorkspaceStore().workspaceError ?? 'Could not delete project.';
+      window.alert(message);
+    }
+  };
+
+  const handleDeleteWorkspace = async (): Promise<void> => {
+    if (!activeWorkspaceId || !activeWorkspace) return;
+    const count = projectsInActiveWorkspace.length;
+    const confirmed = window.confirm(
+      `Delete workspace "${activeWorkspace.name}"? This deletes ${count} project${count === 1 ? '' : 's'} and all related assignments. This cannot be undone.`,
+    );
+    if (!confirmed) return;
+    setSubmitting(true);
+    const ok = await deleteWorkspace(activeWorkspaceId);
+    setSubmitting(false);
+    if (!ok) {
+      const message =
+        getWorkspaceStore().workspaceError ?? 'Could not delete workspace.';
+      window.alert(message);
+    }
   };
 
   const handleCreateProject = async (e: FormEvent): Promise<void> => {
@@ -285,6 +327,36 @@ export function AdminPanel() {
             Create Project
           </button>
         </form>
+      )}
+
+      {/* Delete workspace / project */}
+      {(activeProjectId || activeWorkspaceId) && (
+        <div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--cw-border)]">
+          <div className="text-[11px] font-medium text-red-600 flex items-center gap-1">
+            <Trash2 size={12} />
+            Danger zone
+          </div>
+          {activeProjectId && activeProject && (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleDeleteProject()}
+              className="w-full py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50 text-xs font-medium cursor-pointer"
+            >
+              Delete project “{activeProject.name}”
+            </button>
+          )}
+          {activeWorkspaceId && activeWorkspace && (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleDeleteWorkspace()}
+              className="w-full py-1.5 rounded-lg border border-red-300 bg-red-50/50 text-red-700 hover:bg-red-50 disabled:opacity-50 text-xs font-medium cursor-pointer"
+            >
+              Delete workspace “{activeWorkspace.name}”
+            </button>
+          )}
+        </div>
       )}
 
       {/* Assign Employees to Active Project */}

@@ -56,6 +56,8 @@ export interface WorkspaceState {
   togglePinChat: (chatId: string) => void;
   createWorkspace: (input: CreateWorkspaceRequest) => Promise<boolean>;
   createProject: (input: CreateProjectRequest) => Promise<boolean>;
+  deleteWorkspace: (workspaceId: string) => Promise<boolean>;
+  deleteProject: (projectId: string) => Promise<boolean>;
   fetchAdminUsers: () => Promise<void>;
   fetchSessions: () => Promise<void>;
   toggleAllowEmployeeLogout: (allow: boolean) => Promise<boolean>;
@@ -314,6 +316,71 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     if (response.data?.project) {
       get().selectProject(response.data.project.id);
     }
+    set((state) => ({ syncVersion: state.syncVersion + 1 }));
+    void savePreferences(getPersistedSnapshot(get()));
+    return true;
+  },
+
+  deleteWorkspace: async (workspaceId) => {
+    set({ workspaceError: null });
+    const response = await apiRequestViaBackground({
+      path: `/api/workspaces/${workspaceId}`,
+      method: 'DELETE',
+    });
+    if (!response.ok) {
+      const hint =
+        response.status === 404
+          ? 'Server does not support delete yet. Deploy the latest backend to Vercel.'
+          : response.error;
+      set({ workspaceError: hint });
+      return false;
+    }
+    const removedProjectIds = new Set(
+      get()
+        .projects.filter((p) => p.workspaceId === workspaceId)
+        .map((p) => p.id),
+    );
+    set((state) => {
+      const assignmentsByProject = { ...state.assignmentsByProject };
+      for (const projectId of removedProjectIds) {
+        delete assignmentsByProject[projectId];
+      }
+      return {
+        assignmentsByProject,
+        savedChats: state.savedChats.filter(
+          (chat) => !removedProjectIds.has(chat.projectId),
+        ),
+      };
+    });
+    await get().fetchWorkspaces();
+    set((state) => ({ syncVersion: state.syncVersion + 1 }));
+    void savePreferences(getPersistedSnapshot(get()));
+    return true;
+  },
+
+  deleteProject: async (projectId) => {
+    set({ workspaceError: null });
+    const response = await apiRequestViaBackground({
+      path: `/api/projects/${projectId}`,
+      method: 'DELETE',
+    });
+    if (!response.ok) {
+      const hint =
+        response.status === 404
+          ? 'Server does not support delete yet. Deploy the latest backend to Vercel.'
+          : response.error;
+      set({ workspaceError: hint });
+      return false;
+    }
+    set((state) => {
+      const { [projectId]: _removed, ...assignmentsByProject } =
+        state.assignmentsByProject;
+      return {
+        assignmentsByProject,
+        savedChats: state.savedChats.filter((chat) => chat.projectId !== projectId),
+      };
+    });
+    await get().fetchWorkspaces();
     set((state) => ({ syncVersion: state.syncVersion + 1 }));
     void savePreferences(getPersistedSnapshot(get()));
     return true;

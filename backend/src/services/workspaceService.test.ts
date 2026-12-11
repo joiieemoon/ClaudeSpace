@@ -109,6 +109,21 @@ describe('WorkspaceService', () => {
         );
         return assignments.length < before;
       },
+      async deleteWorkspace(id) {
+        const before = workspaces.length;
+        workspaces = workspaces.filter((w) => w.id !== id);
+        projects = projects.filter((p) => p.workspaceId !== id);
+        assignments = assignments.filter(
+          (a) => projects.some((p) => p.id === a.projectId),
+        );
+        return workspaces.length < before;
+      },
+      async deleteProject(id) {
+        const before = projects.length;
+        projects = projects.filter((p) => p.id !== id);
+        assignments = assignments.filter((a) => a.projectId !== id);
+        return projects.length < before;
+      },
     };
 
     const usersRepo: UserRepository = {
@@ -198,6 +213,26 @@ describe('WorkspaceService', () => {
       'WORKSPACE_CREATED',
       'PROJECT_CREATED',
     ]);
+  });
+
+  it('deletes workspace and project with audit logs', async () => {
+    await service.deleteProject('admin-1', 'p-2');
+    expect(projects.some((p) => p.id === 'p-2')).toBe(false);
+    expect(auditLogs.some((l) => l.action === 'PROJECT_DELETED')).toBe(true);
+
+    await service.deleteWorkspace('admin-1', 'ws-1');
+    expect(workspaces.some((w) => w.id === 'ws-1')).toBe(false);
+    expect(projects.some((p) => p.workspaceId === 'ws-1')).toBe(false);
+    expect(auditLogs.some((l) => l.action === 'WORKSPACE_DELETED')).toBe(true);
+  });
+
+  it('throws NotFoundError when deleting missing workspace or project', async () => {
+    await expect(
+      service.deleteWorkspace('admin-1', 'missing-ws'),
+    ).rejects.toThrow(NotFoundError);
+    await expect(
+      service.deleteProject('admin-1', 'missing-proj'),
+    ).rejects.toThrow(NotFoundError);
   });
 
   it('throws NotFoundError when assigning to missing project or user', async () => {

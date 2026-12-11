@@ -11,6 +11,8 @@ import {
   assignProjectController,
   createProjectController,
   createWorkspaceController,
+  deleteProjectController,
+  deleteWorkspaceController,
   listProjectAssignmentsController,
   listUsersController,
   listWorkspacesController,
@@ -37,6 +39,16 @@ workspaceRouter.post(
   requireRole('ADMIN'),
   validateBody(CreateProjectRequestSchema),
   createProjectController,
+);
+workspaceRouter.delete(
+  '/workspaces/:workspaceId',
+  requireRole('ADMIN'),
+  deleteWorkspaceController,
+);
+workspaceRouter.delete(
+  '/projects/:projectId',
+  requireRole('ADMIN'),
+  deleteProjectController,
 );
 
 workspaceRouter.get('/users', requireRole('ADMIN'), listUsersController);

@@ -145,3 +145,33 @@ export async function unassignProjectController(
     next(err);
   }
 }
+
+export async function deleteWorkspaceController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.user) throw new UnauthorizedError();
+    const workspaceId = String(req.params.workspaceId ?? '');
+    await workspaceService.deleteWorkspace(req.user.id, workspaceId);
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteProjectController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.user) throw new UnauthorizedError();
+    const projectId = String(req.params.projectId ?? '');
+    await workspaceService.deleteProject(req.user.id, projectId);
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+}
