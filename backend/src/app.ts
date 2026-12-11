@@ -31,7 +31,12 @@ export function createApp() {
   });
 
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'claude-workspace-backend' });
+    res.json({
+      status: 'ok',
+      service: 'claude-workspace-backend',
+      commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
+      apiVersion: 2,
+    });
   });
 
   app.use('/api/auth', authRouter);

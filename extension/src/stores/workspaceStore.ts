@@ -328,10 +328,13 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       method: 'DELETE',
     });
     if (!response.ok) {
-      const hint =
-        response.status === 404
-          ? 'Server does not support delete yet. Deploy the latest backend to Vercel.'
-          : response.error;
+      const missingRoute =
+        response.status === 404 &&
+        (response.error === 'Request failed (404)' ||
+          response.error.includes('Cannot DELETE'));
+      const hint = missingRoute
+        ? 'Delete API is not live on the server yet. Redeploy Vercel from dev/02-no-heartbeat (commit 643499d+), then retry.'
+        : response.error;
       set({ workspaceError: hint });
       return false;
     }
@@ -365,10 +368,13 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       method: 'DELETE',
     });
     if (!response.ok) {
-      const hint =
-        response.status === 404
-          ? 'Server does not support delete yet. Deploy the latest backend to Vercel.'
-          : response.error;
+      const missingRoute =
+        response.status === 404 &&
+        (response.error === 'Request failed (404)' ||
+          response.error.includes('Cannot DELETE'));
+      const hint = missingRoute
+        ? 'Delete API is not live on the server yet. Redeploy Vercel from dev/02-no-heartbeat (commit 643499d+), then retry.'
+        : response.error;
       set({ workspaceError: hint });
       return false;
     }
